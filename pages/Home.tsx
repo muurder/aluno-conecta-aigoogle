@@ -273,7 +273,7 @@ const Home: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-3 mt-4">
                     <HelpItem title="Disciplinas e atividades" icon={<BookOpenIcon className="w-8 h-8 text-[var(--secondary)]"/>} onClick={() => navigate('/my-course')}/>
-                    <HelpItem title="Emissão de documentos" icon={<DocumentTextIcon className="w-8 h-8 text-[var(--secondary)]"/>}/>
+                    <HelpItem title="Emissão de documentos" icon={<DocumentTextIcon className="w-8 h-8 text-[var(--secondary)]"/>} onClick={() => navigate('/documents')} />
                     <HelpItem title="Carteirinha Virtual" icon={<IdentificationIcon className="w-8 h-8 text-[var(--secondary)]"/>} onClick={() => navigate('/virtual-id')} />
                     <HelpItem title="Financeiro" icon={<BanknotesIcon className="w-8 h-8 text-[var(--secondary)]" />} onClick={() => navigate('/financial')} />
                 </div>

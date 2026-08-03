@@ -1,5 +1,5 @@
 {
-  "version": "1.0.3",
+  "version": "1.1.0",
   "url": "https://github.com/muurder/aluno-conecta-aigoogle/releases/download/latest/portal-do-estudante.apk",
-  "releaseNotes": "Correção do link de download de atualizações para apontar para o GitHub Releases e correção de configuração do Google Sign-In."
+  "releaseNotes": "Implementação da nova Central de Emissão de Documentos Acadêmicos Premium com assinatura digital, QR Code de validação e exportação para PDF oficial."
 }

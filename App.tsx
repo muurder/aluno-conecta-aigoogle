@@ -26,6 +26,7 @@ import Notifications from './pages/Notifications';
 import CourseDetail from './pages/CourseDetail';
 import ErrorBoundary from './components/ErrorBoundary';
 import UpdateChecker from './components/UpdateChecker';
+import Documents from './pages/Documents';
 
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -261,6 +262,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/assistant" element={<SupportAI />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/class-schedule" element={<ClassSchedule />} />
+          <Route path="/documents" element={<Documents />} />
           {user.isAdmin && (
             <>
               <Route path="/admin/dashboard" element={<AdminDashboard />} />
