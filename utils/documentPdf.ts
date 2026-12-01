@@ -82,51 +82,73 @@ function inferCourseMetadata(courseName?: string): { cargaHoraria: string; durac
   };
 }
 
+function getCourseEntryAndCompletion(duracaoStr: string): {
+  entryDate: Date;
+  endSemesterDate: Date;
+  cursoEntrada: string;
+  cursoConclusao: string;
+  anoSemestreLetivo: string;
+  periodoInicio: string;
+  periodoFim: string;
+} {
+  const now = new Date();
+  const entryDate = new Date(now.getFullYear(), now.getMonth() - 4, 1);
+  const entryMonth = String(entryDate.getMonth() + 1).padStart(2, '0');
+  const entryYear = entryDate.getFullYear();
+  const entrySemester = entryDate.getMonth() < 6 ? 1 : 2;
+
+  const endSemesterDate = new Date(entryDate.getFullYear(), entryDate.getMonth() + 4, 20);
+  const endSemMonth = String(endSemesterDate.getMonth() + 1).padStart(2, '0');
+  const endSemYear = endSemesterDate.getFullYear();
+  const endSemLastDay = new Date(endSemYear, endSemesterDate.getMonth() + 1, 0).getDate();
+
+  const semesters = parseInt(duracaoStr, 10) || 5;
+  const gradDate = new Date(entryDate.getFullYear(), entryDate.getMonth() + semesters * 6, 1);
+  const gradMonth = String(gradDate.getMonth() + 1).padStart(2, '0');
+  const gradYear = gradDate.getFullYear();
+
+  return {
+    entryDate,
+    endSemesterDate,
+    cursoEntrada: `${entryMonth}/${entryYear}`,
+    cursoConclusao: `${gradMonth}/${gradYear}`,
+    anoSemestreLetivo: `${entryYear}/${entrySemester}`,
+    periodoInicio: `01/${entryMonth}/${entryYear}`,
+    periodoFim: `${String(endSemLastDay).padStart(2, '0')}/${endSemMonth}/${endSemYear}`,
+  };
+}
+
 function buildCourseSubjects(courseName?: string, randomize = false): DocumentSubjectItem[] {
-  if (courseName?.toLowerCase().includes('inteligência artificial') && !randomize) {
-    return DEFAULT_AI_SUBJECTS;
-  }
+  const { entryDate, endSemesterDate } = getCourseEntryAndCompletion('5');
+  const startMonth = String(entryDate.getMonth() + 1).padStart(2, '0');
+  const startYear = entryDate.getFullYear();
+  const endMonth = String(endSemesterDate.getMonth() + 1).padStart(2, '0');
+  const endYear = endSemesterDate.getFullYear();
+
   const courseKey = Object.keys(COURSE_SUBJECTS).find(
     (key) => key.toLowerCase() === (courseName || '').toLowerCase()
   );
   const rawList = courseKey ? COURSE_SUBJECTS[courseKey] : COURSE_SUBJECTS['Default'];
   const days = ['2-Segunda', '3-Terça', '4-Quarta', '5-Quinta', '6-Sexta'];
-  const shifts = ['Noturno das 19:30:00 às 22:00:00', 'Noturno das 20:30:00 às 22:00:00', 'Matutino das 08:00:00 às 10:30:00'];
-  const baseYear = new Date().getFullYear() + (randomize ? Math.floor(Math.random() * 2) : 0);
+  const shifts = [
+    'Noturno no horário das 20:30:00 às 22:00:00',
+    'Noturno no horário das 19:30:00 às 22:00:00',
+    'Matutino no horário das 08:00:00 às 10:30:00',
+  ];
 
   return rawList.slice(0, 5).map((name, idx) => {
-    const codeSuffix = randomize ? Math.floor(1000 + Math.random() * 8999) : 10 + idx;
-    const turma = randomize ? `TUR${Math.floor(100000 + Math.random() * 899999)}` : `TURMA${1020 + idx}`;
-    const shift = randomize ? shifts[Math.floor(Math.random() * shifts.length)] : 'Noturno das 19:30:00 às 22:00:00';
-    const startMonth = randomize ? String(Math.floor(Math.random() * 3) + 2).padStart(2, '0') : '02';
-    const endMonth = randomize ? String(Math.floor(Math.random() * 3) + 5).padStart(2, '0') : '07';
-    const startDay = randomize ? String(Math.floor(Math.random() * 20) + 5).padStart(2, '0') : '15';
-    const endDay = randomize ? String(Math.floor(Math.random() * 20) + 5).padStart(2, '0') : '03';
+    const codeSuffix = randomize ? Math.floor(1000 + Math.random() * 8999) : `01${idx + 1}`;
+    const turma = randomize ? `FLN${Math.floor(1000000 + Math.random() * 8999999)}` : `FLN922684${idx + 1}`;
+    const shift = randomize ? shifts[Math.floor(Math.random() * shifts.length)] : shifts[0];
+    const startDay = String(randomize ? Math.floor(Math.random() * 15) + 5 : 10 + idx * 2).padStart(2, '0');
+    const endDay = String(randomize ? Math.floor(Math.random() * 15) + 10 : 12 + idx * 2).padStart(2, '0');
 
     return {
       nome: `${name} (SEAD_080_${codeSuffix}) ${turma} (${days[idx % days.length]} - ${shift})`,
-      inicio: `${startDay}/${startMonth}/${baseYear}`,
-      termino: `${endDay}/${endMonth}/${baseYear}`,
+      inicio: `${startDay}/${startMonth}/${startYear}`,
+      termino: `${endDay}/${endMonth}/${endYear}`,
     };
   });
-}
-
-function getCourseEntryAndCompletion(duracaoStr: string): { entryDate: Date; cursoEntrada: string; cursoConclusao: string } {
-  const now = new Date();
-  const entryDate = new Date(now.getFullYear(), now.getMonth() - 4, now.getDate());
-  const entryMonth = String(entryDate.getMonth() + 1).padStart(2, '0');
-  const entryYear = entryDate.getFullYear();
-
-  const semesters = parseInt(duracaoStr, 10) || 5;
-  const endDate = new Date(entryDate.getFullYear(), entryDate.getMonth() + semesters * 6, 1);
-  const endMonth = String(endDate.getMonth() + 1).padStart(2, '0');
-  const endYear = endDate.getFullYear();
-
-  return {
-    entryDate,
-    cursoEntrada: `${entryMonth}/${entryYear}`,
-    cursoConclusao: `${endMonth}/${endYear}`,
-  };
 }
 
 function inferPoloCity(campus?: string): string {
@@ -145,16 +167,22 @@ export function getDefaultDocumentData(user: Partial<User>): Required<UserDocume
   const saved = user.documentData || {};
   const meta = inferCourseMetadata(user.course);
   const instMeta = user.university ? UNIVERSITY_INSTITUTIONAL_META[user.university] : undefined;
-  const { cursoEntrada, cursoConclusao } = getCourseEntryAndCompletion(saved.duracao || meta.duracao);
+  const {
+    cursoEntrada,
+    cursoConclusao,
+    anoSemestreLetivo,
+    periodoInicio,
+    periodoFim,
+  } = getCourseEntryAndCompletion(saved.duracao || meta.duracao);
 
   return {
     rg: saved.rg ?? '/',
     cpf: saved.cpf ?? '000.000.000-00',
     matricula: saved.matricula || user.rgm || '44152676',
     semestreModulo: saved.semestreModulo || '1º semestre/módulo',
-    anoSemestreLetivo: saved.anoSemestreLetivo || '2027/1',
-    periodoInicio: saved.periodoInicio || '01/01/2027',
-    periodoFim: saved.periodoFim || '30/06/2027',
+    anoSemestreLetivo: saved.anoSemestreLetivo || anoSemestreLetivo,
+    periodoInicio: saved.periodoInicio || periodoInicio,
+    periodoFim: saved.periodoFim || periodoFim,
     regime: saved.regime || 'semestral',
     modalidade: saved.modalidade || 'Ensino a Distância / Semipresencial-flex',
     poloCidade: saved.poloCidade || inferPoloCity(user.campus),
