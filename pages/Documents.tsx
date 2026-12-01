@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { COURSE_SUBJECTS } from '../constants';
-import { jsPDF } from 'jspdf';
-import { 
+import { buildDocumentPdf } from '../utils/documentPdf';
+import {
     ArrowLeftIcon, 
     DocumentTextIcon, 
     CheckCircleIcon, 
@@ -15,7 +14,10 @@ import {
     CalendarIcon,
     ExclamationTriangleIcon,
     ArrowPathIcon,
-    MagnifyingGlassIcon
+    MagnifyingGlassIcon,
+    EyeIcon,
+    ArrowTopRightOnSquareIcon,
+    PencilSquareIcon
 } from '@heroicons/react/24/outline';
 
 // Interfaces
@@ -42,6 +44,8 @@ const Documents: React.FC = () => {
     const [generatedCode, setGeneratedCode] = useState<string>('');
     const [generatedDate, setGeneratedDate] = useState<string>('');
     const [generatedTime, setGeneratedTime] = useState<string>('');
+    const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+    const [pdfLoading, setPdfLoading] = useState<boolean>(false);
     
     // Copy states
     const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -81,40 +85,39 @@ const Documents: React.FC = () => {
         localStorage.setItem(`documents_history_${user?.uid || 'guest'}`, JSON.stringify(newHistory));
     };
 
-    // Generate random code helper
-    const generateVerificationCode = () => {
-        const chars = 'ABCDEF0123456789';
-        const segment = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-        return `AC-${segment()}-${segment()}-${segment()}`;
+    // Generate PDF Blob URL for in-browser viewing
+    const preparePdfPreview = async (docType: string, authCode: string, dateStr: string, timeStr: string) => {
+        if (!user) return;
+        setPdfLoading(true);
+        try {
+            const pdf = await buildDocumentPdf(user, docType, authCode, dateStr, timeStr);
+            const blob = pdf.output('blob');
+            const url = URL.createObjectURL(blob);
+            setPdfBlobUrl(prev => {
+                if (prev) URL.revokeObjectURL(prev);
+                return url;
+            });
+        } catch (err) {
+            console.error('Error generating PDF preview:', err);
+        } finally {
+            setPdfLoading(false);
+        }
     };
 
-    // Helper to get subjects with grades
-    const getSubjectsWithGrades = (courseName?: string, rgm?: string) => {
-        const defaultSubjects = COURSE_SUBJECTS['Default'] || [
-            "Metodologia Científica",
-            "Ética e Cidadania",
-            "Comunicação e Expressão",
-            "Projeto Multidisciplinar",
-            "Inovação e Empreendedorismo",
-            "Lógica e Resolução de Problemas"
-        ];
-        if (!courseName) return defaultSubjects.map(sub => ({ name: sub, status: 'Aprovado', grade: '8,5' }));
-        
-        const courseKey = Object.keys(COURSE_SUBJECTS).find(
-            key => key.toLowerCase() === courseName?.toLowerCase()
-        );
-        const subjects = courseKey ? COURSE_SUBJECTS[courseKey] : defaultSubjects;
-        
-        return subjects.map((sub) => {
-            const seed = (rgm ? rgm.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0) : 0) + sub.length;
-            const gradeVal = 7.0 + (seed % 31) / 10.0;
-            const grade = Math.min(10.0, gradeVal).toFixed(1).replace('.', ',');
-            return {
-                name: sub,
-                status: 'Aprovado',
-                grade
-            };
-        });
+    useEffect(() => {
+        return () => {
+            if (pdfBlobUrl) URL.revokeObjectURL(pdfBlobUrl);
+        };
+    }, [pdfBlobUrl]);
+
+    // Generate numeric/alphanumeric code matching UNIASSELVI style
+    const generateVerificationCode = () => {
+        const randDigits = Array.from({ length: 14 }, () => Math.floor(Math.random() * 10)).join('');
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}${m}${d}0014${randDigits}`;
     };
 
     // Trigger issuance flow simulation
@@ -138,7 +141,8 @@ const Documents: React.FC = () => {
             setEmissionStep(2);
             setTimeout(() => {
                 setEmissionStep(3);
-                setTimeout(() => {
+                setTimeout(async () => {
+                    await preparePdfPreview(docType, codeStr, dateStr, timeStr);
                     setEmissionStep(4);
                     
                     // Add to history
@@ -152,9 +156,20 @@ const Documents: React.FC = () => {
                     };
                     const updatedHistory = [newDoc, ...history];
                     saveHistory(updatedHistory);
-                }, 900);
-            }, 900);
-        }, 900);
+                }, 700);
+            }, 600);
+        }, 600);
+    };
+
+    // Open an existing history document directly in browser PDF viewer
+    const handleOpenPdfViewer = async (docType: string, authCode: string, dateStr: string, timeStr: string) => {
+        setSelectedDoc(docType);
+        setGeneratedCode(authCode);
+        setGeneratedDate(dateStr);
+        setGeneratedTime(timeStr);
+        setEmissionStep(4);
+        setShowPreviewModal(true);
+        await preparePdfPreview(docType, authCode, dateStr, timeStr);
     };
 
     // Copy to clipboard helper
@@ -164,168 +179,10 @@ const Documents: React.FC = () => {
         setTimeout(() => setCopiedCode(null), 2000);
     };
 
-    // PDF generation using jsPDF
-    const handleDownloadPDF = (docType: string, authCode: string, dateStr: string, timeStr: string) => {
+    // PDF download using shared builder
+    const handleDownloadPDF = async (docType: string, authCode: string, dateStr: string, timeStr: string) => {
         if (!user) return;
-        
-        const pdf = new jsPDF({
-            orientation: 'portrait',
-            unit: 'mm',
-            format: 'a4'
-        });
-        
-        const pageWidth = pdf.internal.pageSize.getWidth(); // 210
-        const pageHeight = pdf.internal.pageSize.getHeight(); // 297
-        
-        // 1. Draw outer elegant double borders
-        pdf.setDrawColor(37, 99, 235); // Blue primary
-        pdf.setLineWidth(1);
-        pdf.rect(10, 10, pageWidth - 20, pageHeight - 20);
-        
-        pdf.setDrawColor(226, 232, 240);
-        pdf.setLineWidth(0.5);
-        pdf.rect(12, 12, pageWidth - 24, pageHeight - 24);
-        
-        // 2. University Header Banner
-        pdf.setFillColor(248, 250, 252);
-        pdf.rect(13, 13, pageWidth - 26, 32, 'F');
-        
-        pdf.setTextColor(15, 23, 42); // slate-900
-        pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(16);
-        pdf.text(user.university?.toUpperCase() || "PORTAL DO ALUNO", pageWidth / 2, 23, { align: 'center' });
-        
-        pdf.setFont('helvetica', 'normal');
-        pdf.setFontSize(9);
-        pdf.setTextColor(100, 116, 139); // slate-500
-        pdf.text("SECRETARIA DE REGISTROS ACADÊMICOS E DEPARTAMENTO DE ENSINO", pageWidth / 2, 29, { align: 'center' });
-        pdf.text(`Campus: ${user.campus || "Principal"} | RGM: ${user.rgm || "000000"} | Regime de Matrícula: Regular`, pageWidth / 2, 35, { align: 'center' });
-        
-        // Header line separator
-        pdf.setDrawColor(226, 232, 240);
-        pdf.line(15, 45, pageWidth - 15, 45);
-        
-        // 3. Document Title
-        pdf.setTextColor(30, 41, 59); // slate-800
-        pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(14);
-        pdf.text(docType.toUpperCase(), pageWidth / 2, 57, { align: 'center' });
-        
-        // 4. Document Body Text
-        pdf.setTextColor(51, 65, 85); // slate-700
-        pdf.setFont('helvetica', 'normal');
-        pdf.setFontSize(11);
-        
-        let bodyY = 70;
-        if (docType === "Atestado de Matrícula") {
-            const lines = pdf.splitTextToSize(
-                `Declaramos, para os devidos fins de direito e comprovação junto a órgãos públicos ou entidades privadas, que o(a) estudante ${user.fullName?.toUpperCase()}, portador(a) do RGM nº ${user.rgm}, está regularmente matriculado(a) e com vínculo acadêmico ativo no curso de graduação em ${user.course}, sob o regime letivo vigente no campus ${user.campus}.\n\nA referida matrícula encontra-se em situação regular perante esta instituição de ensino superior no semestre corrente, cumprindo as exigências regimentais e curriculares.`,
-                pageWidth - 40
-            );
-            pdf.text(lines, 20, bodyY);
-        } else if (docType === "Declaração de Vínculo") {
-            const lines = pdf.splitTextToSize(
-                `Atestamos, sob as normas regimentais da instituição, que ${user.fullName?.toUpperCase()}, matriculado(a) sob o RGM ${user.rgm}, possui vínculo acadêmico ativo com esta universidade no curso de ${user.course}, campus ${user.campus}.\n\nEsta declaração é emitida por solicitação do(a) interessado(a) e serve para fins de benefícios estudantis, concessão de estágios, passe escolar ou comprovações civis regulamentares perante terceiros.`,
-                pageWidth - 40
-            );
-            pdf.text(lines, 20, bodyY);
-        } else {
-            // Histórico Acadêmico Simplificado
-            const lines = pdf.splitTextToSize(
-                `Apresentamos o Histórico Escolar Acadêmico Simplificado do(a) discente ${user.fullName?.toUpperCase()}, RGM ${user.rgm}, matriculado(a) no curso de ${user.course}, campus ${user.campus}. A listagem abaixo reflete as disciplinas cursadas, situação escolar de aprovação e suas respectivas avaliações finais obtidas no período vigente:`,
-                pageWidth - 40
-            );
-            pdf.text(lines, 20, bodyY);
-            
-            // Draw Grades Table
-            const startTableY = 92;
-            pdf.setFillColor(241, 245, 249); // slate-100
-            pdf.rect(20, startTableY, pageWidth - 40, 8, 'F');
-            
-            pdf.setTextColor(15, 23, 42); // slate-900
-            pdf.setFont('helvetica', 'bold');
-            pdf.setFontSize(9);
-            pdf.text("Componente Curricular / Disciplina", 22, startTableY + 5.5);
-            pdf.text("Situação", 125, startTableY + 5.5);
-            pdf.text("Média Final", 160, startTableY + 5.5);
-            
-            pdf.setFont('helvetica', 'normal');
-            const subjects = getSubjectsWithGrades(user.course, user.rgm);
-            let currentTableY = startTableY + 8;
-            
-            subjects.forEach((sub) => {
-                pdf.setDrawColor(241, 245, 249);
-                pdf.line(20, currentTableY, pageWidth - 20, currentTableY);
-                
-                pdf.text(sub.name, 22, currentTableY + 6);
-                pdf.text(sub.status, 125, currentTableY + 6);
-                pdf.text(sub.grade, 160, currentTableY + 6);
-                currentTableY += 8;
-            });
-        }
-        
-        // 5. Authentication box at the bottom
-        const boxHeight = 44;
-        const boxY = pageHeight - 65;
-        pdf.setFillColor(248, 250, 252);
-        pdf.setDrawColor(226, 232, 240);
-        pdf.rect(15, boxY, pageWidth - 30, boxHeight, 'FD');
-        
-        // Verification information (Left)
-        pdf.setTextColor(15, 23, 42);
-        pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(8.5);
-        pdf.text("VERIFICAÇÃO E ASSINATURA DIGITAL", 20, boxY + 7);
-        
-        pdf.setFont('helvetica', 'normal');
-        pdf.setFontSize(7.5);
-        pdf.setTextColor(71, 85, 105);
-        pdf.text(`Este documento foi assinado eletronicamente sob padrões de segurança ICP-Brasil.`, 20, boxY + 13);
-        pdf.text(`Código de Validação: ${authCode}`, 20, boxY + 19);
-        pdf.text(`Data de Emissão: ${dateStr} às ${timeStr}`, 20, boxY + 25);
-        pdf.text(`Status: Assinatura Digital Ativa e Certificada`, 20, boxY + 31);
-        pdf.text(`Validação disponível na Central de Ajuda utilizando o código acima.`, 20, boxY + 37);
-        
-        // Mock QR Code (Right)
-        const qrSize = 26;
-        const qrX = pageWidth - 47;
-        const qrY = boxY + 9;
-        
-        pdf.setDrawColor(15, 23, 42);
-        pdf.setLineWidth(0.5);
-        pdf.rect(qrX, qrY, qrSize, qrSize);
-        
-        pdf.setFillColor(15, 23, 42);
-        // QR Code corners
-        pdf.rect(qrX + 1, qrY + 1, 6, 6, 'F');
-        pdf.rect(qrX + qrSize - 7, qrY + 1, 6, 6, 'F');
-        pdf.rect(qrX + 1, qrY + qrSize - 7, 6, 6, 'F');
-        pdf.setFillColor(255, 255, 255);
-        pdf.rect(qrX + 2, qrY + 2, 4, 4, 'F');
-        pdf.rect(qrX + qrSize - 6, qrY + 2, 4, 4, 'F');
-        pdf.rect(qrX + 2, qrY + qrSize - 6, 4, 4, 'F');
-        pdf.setFillColor(15, 23, 42);
-        pdf.rect(qrX + 3, qrY + 3, 2, 2, 'F');
-        pdf.rect(qrX + qrSize - 5, qrY + 3, 2, 2, 'F');
-        pdf.rect(qrX + 3, qrY + qrSize - 5, 2, 2, 'F');
-        
-        // Mock QR pixels
-        pdf.rect(qrX + 9, qrY + 2, 2, 2, 'F');
-        pdf.rect(qrX + 13, qrY + 3, 3, 2, 'F');
-        pdf.rect(qrX + 9, qrY + 9, 2, 4, 'F');
-        pdf.rect(qrX + 14, qrY + 11, 4, 2, 'F');
-        pdf.rect(qrX + 11, qrY + 16, 2, 4, 'F');
-        pdf.rect(qrX + 16, qrY + 18, 3, 3, 'F');
-        pdf.rect(qrX + 9, qrY + 22, 4, 2, 'F');
-        pdf.rect(qrX + 19, qrY + 8, 2, 5, 'F');
-        
-        // 6. Signature Footnote
-        pdf.setFont('helvetica', 'italic');
-        pdf.setFontSize(7);
-        pdf.setTextColor(148, 163, 184);
-        pdf.text("CERTIFICAÇÃO DIGITAL PADRÃO ICP-BRASIL V3 - PORTAL DE DOCUMENTOS DO ALUNO", pageWidth / 2, pageHeight - 12, { align: 'center' });
-        
-        // Save PDF
+        const pdf = await buildDocumentPdf(user, docType, authCode, dateStr, timeStr);
         pdf.save(`${docType.replace(/\s+/g, '_')}_${user.rgm || 'doc'}.pdf`);
     };
 
@@ -435,31 +292,40 @@ const Documents: React.FC = () => {
                         </div>
 
                         <div className="space-y-3">
-                            <h4 className="font-bold text-[var(--muted)] uppercase text-xs tracking-wider">Selecione o Documento</h4>
+                            <div className="flex items-center justify-between">
+                                <h4 className="font-bold text-[var(--muted)] uppercase text-xs tracking-wider">Selecione o Documento</h4>
+                                <button
+                                    onClick={() => navigate('/edit-profile?tab=documents')}
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--primary)] hover:underline"
+                                >
+                                    <PencilSquareIcon className="w-4 h-4" />
+                                    Editar meus documentos
+                                </button>
+                            </div>
                             
-                            {/* Card 1: Atestado de Matricula */}
+                            {/* Card 1: Declaração de Matrícula */}
                             <div className="bg-[var(--surface)] p-5 rounded-2xl shadow-sm border border-gray-200 hover:border-blue-400 transition group flex flex-col md:flex-row justify-between gap-4">
                                 <div className="space-y-2 text-left">
                                     <div className="flex items-center gap-2.5">
                                         <div className="bg-blue-100 p-2 rounded-xl text-blue-600">
                                             <DocumentTextIcon className="w-6 h-6" />
                                         </div>
-                                        <h3 className="font-bold text-base text-[var(--text)] group-hover:text-blue-600 transition-colors">Atestado de Matrícula</h3>
+                                        <h3 className="font-bold text-base text-[var(--text)] group-hover:text-blue-600 transition-colors">Declaração de Matrícula</h3>
                                     </div>
                                     <p className="text-xs text-[var(--muted)] leading-relaxed">
-                                        Comprova o seu vínculo letivo ativo, curso atual, campus e regularidade acadêmica nesta instituição de ensino.
+                                        Comprova o seu vínculo letivo ativo, curso atual, polo, cronograma de disciplinas e regularidade acadêmica em PDF oficial.
                                     </p>
                                     <div className="flex gap-2 text-[10px] font-semibold text-gray-500 uppercase">
-                                        <span>PDF Instantâneo</span>
+                                        <span>PDF no Navegador</span>
                                         <span>•</span>
-                                        <span>Assinado Digitalmente</span>
+                                        <span>Assinado ICP-Brasil</span>
                                     </div>
                                 </div>
                                 <button 
-                                    onClick={() => handleStartEmission("Atestado de Matrícula")}
+                                    onClick={() => handleStartEmission("Declaração de Matrícula")}
                                     className="bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] font-bold text-xs uppercase px-5 py-3.5 rounded-xl shadow-md transition self-stretch md:self-center shrink-0"
                                 >
-                                    Emitir
+                                    Abrir PDF
                                 </button>
                             </div>
 
@@ -568,6 +434,13 @@ const Documents: React.FC = () => {
                                                     ) : (
                                                         <ClipboardIcon className="w-4.5 h-4.5" />
                                                     )}
+                                                </button>
+                                                <button 
+                                                    onClick={() => handleOpenPdfViewer(doc.type, doc.code, doc.date, doc.time)}
+                                                    title="Visualizar PDF no navegador"
+                                                    className="p-2 rounded-lg bg-gray-100 border border-gray-200 hover:bg-gray-200 transition text-gray-700"
+                                                >
+                                                    <EyeIcon className="w-4.5 h-4.5" />
                                                 </button>
                                                 <button 
                                                     onClick={() => handleDownloadPDF(doc.type, doc.code, doc.date, doc.time)}
@@ -684,14 +557,14 @@ const Documents: React.FC = () => {
                 )}
             </main>
 
-            {/* 4. OVERLAY MODAL: EMISSION PROCESS & DOCUMENT PREVIEW */}
+            {/* 4. OVERLAY MODAL: EMISSION PROCESS & IN-BROWSER PDF VIEWER */}
             {showPreviewModal && selectedDoc && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-[fadeIn_0.2s_ease-out]">
-                    <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl relative flex flex-col max-h-[90vh] text-left animate-[scaleUp_0.25s_ease-out] overflow-hidden">
+                <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-[fadeIn_0.2s_ease-out]">
+                    <div className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl relative flex flex-col h-[92vh] text-left animate-[scaleUp_0.25s_ease-out] overflow-hidden">
                         
                         {/* A. EMISSION PROCESS LOADER STATE */}
                         {emissionStep < 4 ? (
-                            <div className="p-8 flex flex-col items-center justify-center space-y-6 min-h-[360px]">
+                            <div className="p-8 flex flex-col items-center justify-center space-y-6 flex-grow">
                                 <div className="relative">
                                     <div className="animate-spin rounded-full h-16 w-16 border-4 border-blue-600 border-t-transparent"></div>
                                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-blue-600">
@@ -700,11 +573,10 @@ const Documents: React.FC = () => {
                                 </div>
                                 
                                 <div className="text-center space-y-2">
-                                    <h3 className="font-bold text-lg text-gray-800">Processando Solicitação</h3>
-                                    <p className="text-xs text-gray-500 font-semibold">Estamos verificando sua base cadastral...</p>
+                                    <h3 className="font-bold text-lg text-gray-800">Gerando Documento PDF</h3>
+                                    <p className="text-xs text-gray-500 font-semibold">Conectando à base acadêmica e montando documento...</p>
                                 </div>
 
-                                {/* Checklist Steps */}
                                 <div className="w-full max-w-xs space-y-3 pt-4 text-xs font-semibold text-gray-600">
                                     <div className="flex items-center gap-3">
                                         <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${emissionStep >= 1 ? 'bg-green-100 border-green-200 text-green-600' : 'bg-gray-50 border-gray-200'}`}>
@@ -716,158 +588,91 @@ const Documents: React.FC = () => {
                                         <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${emissionStep >= 2 ? 'bg-green-100 border-green-200 text-green-600' : 'bg-gray-50 border-gray-200'}`}>
                                             {emissionStep >= 2 ? '✓' : '2'}
                                         </div>
-                                        <span className={emissionStep >= 2 ? 'text-gray-800 font-bold' : ''}>Assinando com chaves criptográficas</span>
+                                        <span className={emissionStep >= 2 ? 'text-gray-800 font-bold' : ''}>Assinando com certificado ICP-Brasil</span>
                                     </div>
                                     <div className="flex items-center gap-3">
                                         <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${emissionStep >= 3 ? 'bg-green-100 border-green-200 text-green-600' : 'bg-gray-50 border-gray-200'}`}>
                                             {emissionStep >= 3 ? '✓' : '3'}
                                         </div>
-                                        <span className={emissionStep >= 3 ? 'text-gray-800 font-bold' : ''}>Gerando chaves de validação e QR Code</span>
+                                        <span className={emissionStep >= 3 ? 'text-gray-800 font-bold' : ''}>Renderizando PDF oficial</span>
                                     </div>
                                 </div>
                             </div>
                         ) : (
                             
-                            // B. COMPLETED DOCUMENT PREVIEW STATE
+                            // B. IN-BROWSER PDF VIEWER + DOWNLOAD BAR
                             <>
-                                <div className="p-4 bg-gray-50 border-b flex justify-between items-center shrink-0">
+                                <div className="p-3.5 sm:p-4 bg-gray-50 border-b flex flex-wrap justify-between items-center gap-2 shrink-0">
                                     <div className="flex items-center gap-2">
                                         <ShieldCheckIcon className="w-5 h-5 text-green-600" />
-                                        <span className="font-bold text-xs uppercase text-gray-700">Documento Emitido com Sucesso</span>
+                                        <span className="font-bold text-xs sm:text-sm text-gray-800 truncate max-w-[200px] sm:max-w-none">{selectedDoc}</span>
+                                        <span className="bg-green-100 text-green-800 font-bold text-[9px] px-2 py-0.5 rounded-full">PDF PRONTO</span>
                                     </div>
-                                    <span className="bg-green-100 text-green-800 font-bold text-[9px] px-2 py-0.5 rounded-full">ATIVO</span>
-                                </div>
-
-                                <div className="p-5 overflow-y-auto flex-grow bg-slate-50 flex justify-center">
-                                    {/* The visual certificate "paper" */}
-                                    <div className="bg-white border-2 border-blue-600 p-5 rounded-lg shadow-md max-w-sm w-full relative overflow-hidden text-xs text-gray-700 space-y-4" style={{ fontFamily: 'Georgia, serif' }}>
-                                        {/* Golden shining seal overlay */}
-                                        <div className="absolute right-4 top-4 w-12 h-12 gold-seal flex items-center justify-center rounded-full opacity-90 border border-amber-600 shadow-md">
-                                            <SparklesIcon className="w-6 h-6 text-amber-700 animate-[spin_10s_linear_infinite]" />
-                                        </div>
-
-                                        {/* Document Header */}
-                                        <div className="text-center space-y-1 pb-3 border-b border-gray-200" style={{ fontFamily: 'sans-serif' }}>
-                                            <h4 className="font-bold text-[9px] uppercase tracking-wider text-slate-800">{user?.university || 'Universidade Oficial'}</h4>
-                                            <p className="text-[7px] text-gray-400 font-semibold tracking-wide">REGISTRO DIGITAL UNIFICADO DE ALUNOS</p>
-                                            <p className="text-[7px] text-gray-400 font-medium font-semibold">Campus {user?.campus || 'Sede'} | RGM: {user?.rgm}</p>
-                                        </div>
-
-                                        {/* Document Title */}
-                                        <div className="text-center py-1">
-                                            <h3 className="font-bold text-[10px] uppercase text-gray-800 tracking-wide underline decoration-blue-600 decoration-2">{selectedDoc}</h3>
-                                        </div>
-
-                                        {/* Content body based on selection */}
-                                        <div className="space-y-3 leading-relaxed text-gray-700 text-[8px] text-justify pt-1">
-                                            {selectedDoc === "Atestado de Matrícula" && (
-                                                <p>
-                                                    Declaramos, para os devidos fins de direito e comprovação, que o(a) aluno(a) <strong>{user?.fullName?.toUpperCase()}</strong>, RGM acadêmico nº <strong>{user?.rgm}</strong>, encontra-se devidamente matriculado(a) e com vínculo escolar ativo na graduação superior em <strong>{user?.course}</strong>, campus <strong>{user?.campus}</strong>, integrando regularmente as atividades discentes no período letivo corrente.
-                                                </p>
-                                            )}
-                                            {selectedDoc === "Declaração de Vínculo" && (
-                                                <p>
-                                                    Atestamos, sob regimento acadêmico, que <strong>{user?.fullName?.toUpperCase()}</strong>, devidamente matriculado(a) com RGM nº <strong>{user?.rgm}</strong>, possui vínculo educacional em regime de aproveitamento acadêmico regular com a nossa instituição no curso de <strong>{user?.course}</strong>, campus <strong>{user?.campus}</strong>, estando qualificado(a) aos benefícios legais de estudante universitário.
-                                                </p>
-                                            )}
-                                            {selectedDoc === "Histórico Acadêmico Simplificado" && (
-                                                <div className="space-y-2">
-                                                    <p>
-                                                        Abaixo listamos os componentes curriculares vigentes do curso de <strong>{user?.course}</strong> vinculados ao discente <strong>{user?.fullName?.toUpperCase()}</strong>, RGM <strong>{user?.rgm}</strong>:
-                                                    </p>
-                                                    
-                                                    {/* Table of grades in preview */}
-                                                    <table className="w-full text-left border-collapse border border-slate-200 font-sans text-[7px]">
-                                                        <thead>
-                                                            <tr className="bg-slate-50 font-bold border-b border-slate-200">
-                                                                <th className="p-1 border-r border-slate-200">Disciplina</th>
-                                                                <th className="p-1 border-r border-slate-200">Status</th>
-                                                                <th className="p-1">Média</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            {getSubjectsWithGrades(user?.course, user?.rgm).map((sub, idx) => (
-                                                                <tr key={idx} className="border-b border-slate-100">
-                                                                    <td className="p-1 border-r border-slate-100 max-w-[140px] truncate">{sub.name}</td>
-                                                                    <td className="p-1 border-r border-slate-100 text-green-700 font-semibold">{sub.status}</td>
-                                                                    <td className="p-1 font-bold">{sub.grade}</td>
-                                                                </tr>
-                                                            ))}
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            )}
-                                            
-                                            <p className="text-right italic mt-2" style={{ fontFamily: 'sans-serif', fontSize: '7px' }}>
-                                                Emitido eletronicamente em {generatedDate} às {generatedTime}.
-                                            </p>
-                                        </div>
-
-                                        {/* Security Verification footer */}
-                                        <div className="bg-slate-50 border border-slate-200 rounded p-2.5 flex items-center justify-between gap-2.5 font-sans" style={{ fontFamily: 'sans-serif' }}>
-                                            <div className="space-y-1 text-[6px] text-gray-500 text-left">
-                                                <h5 className="font-bold text-slate-700 text-[6.5px]">AUTENTICIDADE ELETRÔNICA</h5>
-                                                <p>Verificação ativa no portal conectando o código:</p>
-                                                <p className="font-mono bg-slate-200 text-slate-800 px-1 py-0.5 rounded font-bold">{generatedCode}</p>
-                                                <p>Validade: 90 dias a partir da data de emissão.</p>
-                                            </div>
-
-                                            {/* Simulated QR Code */}
-                                            <div className="w-11 h-11 border border-slate-800 p-0.5 bg-white shrink-0 flex flex-wrap relative overflow-hidden">
-                                                {/* Squares in corners */}
-                                                <div className="absolute top-0.5 left-0.5 w-3 h-3 bg-slate-900 flex items-center justify-center"><div className="w-1.5 h-1.5 bg-white flex items-center justify-center"><div className="w-0.5 h-0.5 bg-slate-900"></div></div></div>
-                                                <div className="absolute top-0.5 right-0.5 w-3 h-3 bg-slate-900 flex items-center justify-center"><div className="w-1.5 h-1.5 bg-white flex items-center justify-center"><div className="w-0.5 h-0.5 bg-slate-900"></div></div></div>
-                                                <div className="absolute bottom-0.5 left-0.5 w-3 h-3 bg-slate-900 flex items-center justify-center"><div className="w-1.5 h-1.5 bg-white flex items-center justify-center"><div className="w-0.5 h-0.5 bg-slate-900"></div></div></div>
-                                                
-                                                {/* Rest is mock noise */}
-                                                <div className="w-full h-full flex flex-col justify-around pl-4 pb-3">
-                                                    <div className="flex gap-0.5"><div className="w-1 h-1 bg-slate-900"></div><div className="w-0.5 h-1 bg-slate-900"></div><div className="w-1 h-0.5 bg-slate-900"></div></div>
-                                                    <div className="flex gap-0.5"><div className="w-0.5 h-0.5 bg-slate-900"></div><div className="w-1 h-1 bg-slate-900"></div><div className="w-0.5 h-1 bg-slate-900"></div></div>
-                                                    <div className="flex gap-0.5"><div className="w-1.5 h-1 bg-slate-900"></div><div className="w-0.5 h-0.5 bg-slate-900"></div><div className="w-1 h-0.5 bg-slate-900"></div></div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Modal Actions */}
-                                <div className="p-4 bg-gray-50 border-t flex flex-col gap-2 shrink-0">
-                                    <button 
-                                        onClick={() => handleDownloadPDF(selectedDoc, generatedCode, generatedDate, generatedTime)}
-                                        className="w-full bg-[var(--primary)] text-[var(--on-primary)] font-bold text-xs uppercase p-3.5 rounded-xl shadow-md hover:opacity-90 transition flex items-center justify-center gap-2"
-                                    >
-                                        <ArrowDownTrayIcon className="w-5 h-5" />
-                                        Baixar PDF Oficial
-                                    </button>
-                                    
-                                    <div className="flex gap-2">
-                                        <button 
-                                            onClick={() => handleCopy(generatedCode)}
-                                            className="w-1/2 py-2.5 bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 font-bold rounded-xl text-xs uppercase transition flex items-center justify-center gap-1.5"
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={() => handleDownloadPDF(selectedDoc, generatedCode, generatedDate, generatedTime)}
+                                            className="bg-[var(--primary)] text-[var(--on-primary)] font-bold text-xs uppercase px-3.5 py-2 rounded-xl shadow hover:opacity-90 transition flex items-center gap-1.5"
                                         >
-                                            {copiedCode === generatedCode ? (
-                                                <>
-                                                    <ClipboardDocumentCheckIcon className="w-4.5 h-4.5 text-green-600" />
-                                                    Copiado!
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <ClipboardIcon className="w-4.5 h-4.5 text-gray-500" />
-                                                    Copiar Código
-                                                </>
-                                            )}
+                                            <ArrowDownTrayIcon className="w-4 h-4" />
+                                            <span>Download PDF</span>
                                         </button>
-                                        <button 
+                                        {pdfBlobUrl && (
+                                            <button
+                                                onClick={() => window.open(pdfBlobUrl, '_blank')}
+                                                className="bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 font-bold text-xs uppercase px-3 py-2 rounded-xl transition flex items-center gap-1.5"
+                                                title="Abrir PDF em nova aba do navegador"
+                                            >
+                                                <ArrowTopRightOnSquareIcon className="w-4 h-4" />
+                                                <span className="hidden sm:inline">Nova Aba</span>
+                                            </button>
+                                        )}
+                                        <button
                                             onClick={() => {
                                                 setShowPreviewModal(false);
                                                 setSelectedDoc(null);
                                                 setEmissionStep(0);
                                             }}
-                                            className="w-1/2 py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-xl text-xs uppercase transition text-center"
+                                            className="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold text-xs uppercase px-3 py-2 rounded-xl transition"
                                         >
                                             Fechar
                                         </button>
                                     </div>
+                                </div>
+
+                                <div className="flex-grow bg-slate-200 p-2 sm:p-3 overflow-hidden flex flex-col">
+                                    {pdfLoading || !pdfBlobUrl ? (
+                                        <div className="flex-grow flex items-center justify-center">
+                                            <div className="animate-spin rounded-full h-10 w-10 border-4 border-[var(--primary)] border-t-transparent"></div>
+                                        </div>
+                                    ) : (
+                                        <iframe
+                                            src={pdfBlobUrl}
+                                            title={selectedDoc}
+                                            className="w-full h-full rounded-xl border border-slate-300 bg-white shadow-inner"
+                                        />
+                                    )}
+                                </div>
+
+                                <div className="p-3 bg-gray-50 border-t flex items-center justify-between gap-2 shrink-0 text-xs">
+                                    <span className="font-mono text-[11px] text-gray-600 truncate">
+                                        Autenticação: <strong>{generatedCode}</strong>
+                                    </span>
+                                    <button
+                                        onClick={() => handleCopy(generatedCode)}
+                                        className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 font-bold rounded-lg text-[11px] uppercase transition flex items-center gap-1.5 shrink-0"
+                                    >
+                                        {copiedCode === generatedCode ? (
+                                            <>
+                                                <ClipboardDocumentCheckIcon className="w-4 h-4 text-green-600" />
+                                                Copiado!
+                                            </>
+                                        ) : (
+                                            <>
+                                                <ClipboardIcon className="w-4 h-4 text-gray-500" />
+                                                Copiar Código
+                                            </>
+                                        )}
+                                    </button>
                                 </div>
                             </>
                         )}

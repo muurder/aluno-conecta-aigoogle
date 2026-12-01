@@ -12,6 +12,32 @@ export type UniversityName = typeof universityNames[number];
 
 export type UserStatus = 'pending' | 'approved';
 
+export interface DocumentSubjectItem {
+  nome: string;
+  inicio: string;
+  termino: string;
+}
+
+export interface UserDocumentData {
+  rg?: string;
+  cpf?: string;
+  matricula?: string;
+  semestreModulo?: string;
+  anoSemestreLetivo?: string;
+  periodoInicio?: string;
+  periodoFim?: string;
+  regime?: string;
+  modalidade?: string;
+  poloCidade?: string;
+  cargaHoraria?: string;
+  duracao?: string;
+  resolucaoMec?: string;
+  localEmissao?: string;
+  assinanteNome?: string;
+  assinanteCpf?: string;
+  disciplinas?: DocumentSubjectItem[];
+}
+
 export interface User {
   uid: string; // Firebase Authentication User ID
   institutionalLogin: string;
@@ -35,6 +61,7 @@ export interface User {
   themeSource?: 'auto' | 'user' | 'admin' | 'system';
   cardStyle?: 'old' | 'new';
   username?: string;
+  documentData?: UserDocumentData;
 }
 
 export interface Comment {

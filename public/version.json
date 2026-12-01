@@ -1,5 +1,5 @@
 {
-  "version": "1.2.1",
+  "version": "1.3.0",
   "url": "https://github.com/muurder/aluno-conecta-aigoogle/releases/download/latest/portal-do-estudante.apk",
-  "releaseNotes": "Inclusão do Polo Pimentas na lista de polos da UNIASSELVI e sincronização automática com o Firestore."
+  "releaseNotes": "Novo modelo de Declaração de Matrícula em PDF (padrão UNIASSELVI) com visualização direta no navegador, botão de download e nova aba 'Editar meus documentos' em Meus Dados Pessoais."
 }

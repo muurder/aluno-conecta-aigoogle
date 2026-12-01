@@ -2,14 +2,15 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 // FIX: Update react-router-dom import to v6. 'useHistory' is replaced by 'useNavigate'.
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { User, UniversityName } from '../types';
+import { User, UniversityName, UserDocumentData, DocumentSubjectItem } from '../types';
 import { universityNames } from '../types';
 import { COURSE_LIST, UNIVERSITY_DETAILS } from '../constants';
+import { getDefaultDocumentData } from '../utils/documentPdf';
 import { ArrowLeftIcon, CameraIcon } from '@heroicons/react/24/solid';
-import { ArrowPathIcon, CheckCircleIcon, ExclamationCircleIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { ArrowPathIcon, CheckCircleIcon, ExclamationCircleIcon, XMarkIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 
 
 // --- Toast Component ---
@@ -128,6 +129,7 @@ const EditProfile: React.FC = () => {
     const { themesRegistry, setCurrentThemeById, resetToDefaultTheme } = useTheme();
     // FIX: Use useNavigate() for navigation in react-router-dom v6.
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
     
     // The App's routing logic ensures this component only renders for authenticated users,
     // so 'user' should not be null. Returning null is a safeguard.
@@ -135,8 +137,11 @@ const EditProfile: React.FC = () => {
         return null;
     }
     
-    const [activeSubTab, setActiveSubTab] = useState<'profile' | 'password'>('profile');
+    const initialTab = searchParams.get('tab') === 'documents' ? 'documents' : 'profile';
+    const [activeSubTab, setActiveSubTab] = useState<'profile' | 'documents' | 'password'>(initialTab);
     const [formData, setFormData] = useState<User>(user);
+    const [docForm, setDocForm] = useState<Required<UserDocumentData>>(() => getDefaultDocumentData(user));
+    const [docLoading, setDocLoading] = useState(false);
     const [photoFile, setPhotoFile] = useState<File | null>(null);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -256,6 +261,53 @@ const EditProfile: React.FC = () => {
         }
     };
 
+    const handleDocFieldChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { name, value } = e.target;
+        setDocForm(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleDisciplineChange = (index: number, field: keyof DocumentSubjectItem, value: string) => {
+        setDocForm(prev => {
+            const next = [...prev.disciplinas];
+            next[index] = { ...next[index], [field]: value };
+            return { ...prev, disciplinas: next };
+        });
+    };
+
+    const handleAddDiscipline = () => {
+        setDocForm(prev => ({
+            ...prev,
+            disciplinas: [...prev.disciplinas, { nome: '', inicio: '01/02/2027', termino: '30/06/2027' }],
+        }));
+    };
+
+    const handleRemoveDiscipline = (index: number) => {
+        setDocForm(prev => ({
+            ...prev,
+            disciplinas: prev.disciplinas.filter((_, idx) => idx !== index),
+        }));
+    };
+
+    const handleResetDocDefaults = () => {
+        const defaults = getDefaultDocumentData({ ...formData, documentData: undefined });
+        setDocForm(defaults);
+        setToast({ show: true, message: 'Dados padrão do curso restaurados.', type: 'success' });
+    };
+
+    const handleSaveDocuments = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setDocLoading(true);
+        try {
+            await updateUser(formData.uid, { documentData: docForm });
+            setToast({ show: true, message: 'Dados dos documentos salvos com sucesso!', type: 'success' });
+        } catch (err) {
+            console.error(err);
+            setToast({ show: true, message: 'Falha ao salvar os dados dos documentos.', type: 'error' });
+        } finally {
+            setDocLoading(false);
+        }
+    };
+
     const handlePasswordChange = async (e: React.FormEvent) => {
         e.preventDefault();
         setPasswordError('');
@@ -305,19 +357,27 @@ const EditProfile: React.FC = () => {
                 <h1 className="font-bold text-lg">Editar Informações</h1>
             </header>
 
-            {/* Sub-tabs selector for separating Profile Edit and Password Reset */}
-            <div className="flex bg-white border-b px-4 gap-6 sticky top-[57px] z-10">
+            {/* Sub-tabs selector for Profile, Documents Data, and Password Reset */}
+            <div className="flex bg-white border-b px-4 gap-5 sticky top-[57px] z-10 overflow-x-auto">
                 <button 
                     onClick={() => setActiveSubTab('profile')} 
-                    className={`pb-3 pt-3 font-bold text-sm transition relative ${activeSubTab === 'profile' ? 'text-[var(--primary)] border-b-2 border-[var(--primary)]' : 'text-gray-400 hover:text-gray-600'}`}
+                    className={`pb-3 pt-3 font-bold text-sm transition relative whitespace-nowrap ${activeSubTab === 'profile' ? 'text-[var(--primary)] border-b-2 border-[var(--primary)]' : 'text-gray-400 hover:text-gray-600'}`}
                     style={{ minHeight: 44 }}
                     type="button"
                 >
-                    Dados e Preferências
+                    Dados Pessoais
+                </button>
+                <button 
+                    onClick={() => setActiveSubTab('documents')} 
+                    className={`pb-3 pt-3 font-bold text-sm transition relative whitespace-nowrap ${activeSubTab === 'documents' ? 'text-[var(--primary)] border-b-2 border-[var(--primary)]' : 'text-gray-400 hover:text-gray-600'}`}
+                    style={{ minHeight: 44 }}
+                    type="button"
+                >
+                    Editar meus documentos
                 </button>
                 <button 
                     onClick={() => setActiveSubTab('password')} 
-                    className={`pb-3 pt-3 font-bold text-sm transition relative ${activeSubTab === 'password' ? 'text-[var(--primary)] border-b-2 border-[var(--primary)]' : 'text-gray-400 hover:text-gray-600'}`}
+                    className={`pb-3 pt-3 font-bold text-sm transition relative whitespace-nowrap ${activeSubTab === 'password' ? 'text-[var(--primary)] border-b-2 border-[var(--primary)]' : 'text-gray-400 hover:text-gray-600'}`}
                     style={{ minHeight: 44 }}
                     type="button"
                 >
@@ -449,6 +509,160 @@ const EditProfile: React.FC = () => {
                         <button type="submit" disabled={loading || imageProcessing} className="w-full mt-4 bg-[var(--primary)] text-[var(--on-primary)] font-bold p-3 rounded-lg hover:opacity-90 disabled:opacity-70">
                             {loading ? 'Salvando...' : 'Salvar Alterações do Perfil'}
                         </button>
+                    </form>
+                ) : activeSubTab === 'documents' ? (
+                    /* Document Data Edit Form */
+                    <form onSubmit={handleSaveDocuments} className="p-6 space-y-4 bg-white rounded-2xl shadow-md">
+                        <div className="flex items-center justify-between border-b pb-2">
+                            <h2 className="text-lg font-bold text-gray-800">Dados dos Documentos (PDF)</h2>
+                            <button
+                                type="button"
+                                onClick={handleResetDocDefaults}
+                                className="text-xs font-semibold text-blue-600 hover:underline"
+                            >
+                                Restaurar Padrão
+                            </button>
+                        </div>
+                        <p className="text-xs text-gray-500">
+                            Essas informações aparecem automaticamente na sua Declaração de Matrícula e demais documentos em PDF em <strong>Meus Documentos</strong>.
+                        </p>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label className={labelClasses}>RG</label>
+                                <input name="rg" value={docForm.rg} onChange={handleDocFieldChange} className={inputClasses} placeholder="Ex: 12.345.678-9 ou /" />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>CPF</label>
+                                <input name="cpf" value={docForm.cpf} onChange={handleDocFieldChange} className={inputClasses} placeholder="000.000.000-00" />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Matrícula</label>
+                                <input name="matricula" value={docForm.matricula} onChange={handleDocFieldChange} className={inputClasses} />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Semestre / Módulo</label>
+                                <input name="semestreModulo" value={docForm.semestreModulo} onChange={handleDocFieldChange} className={inputClasses} />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Ano / Semestre Letivo</label>
+                                <input name="anoSemestreLetivo" value={docForm.anoSemestreLetivo} onChange={handleDocFieldChange} className={inputClasses} placeholder="2027/1" />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Regime</label>
+                                <input name="regime" value={docForm.regime} onChange={handleDocFieldChange} className={inputClasses} placeholder="semestral" />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Início do Período Letivo</label>
+                                <input name="periodoInicio" value={docForm.periodoInicio} onChange={handleDocFieldChange} className={inputClasses} placeholder="01/01/2027" />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Término do Período Letivo</label>
+                                <input name="periodoFim" value={docForm.periodoFim} onChange={handleDocFieldChange} className={inputClasses} placeholder="30/06/2027" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className={labelClasses}>Modalidade</label>
+                            <input name="modalidade" value={docForm.modalidade} onChange={handleDocFieldChange} className={inputClasses} />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label className={labelClasses}>Cidade do Polo</label>
+                                <input name="poloCidade" value={docForm.poloCidade} onChange={handleDocFieldChange} className={inputClasses} placeholder="GUARULHOS/SP" />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Local de Emissão</label>
+                                <input name="localEmissao" value={docForm.localEmissao} onChange={handleDocFieldChange} className={inputClasses} placeholder="Indaial/SC" />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Carga Horária</label>
+                                <input name="cargaHoraria" value={docForm.cargaHoraria} onChange={handleDocFieldChange} className={inputClasses} placeholder="2025 horas" />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Duração do Curso</label>
+                                <input name="duracao" value={docForm.duracao} onChange={handleDocFieldChange} className={inputClasses} placeholder="5 semestres" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className={labelClasses}>Resolução MEC / Reconhecimento</label>
+                            <textarea name="resolucaoMec" value={docForm.resolucaoMec} onChange={handleDocFieldChange} rows={2} className={inputClasses} />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label className={labelClasses}>Assinante (ICP-Brasil)</label>
+                                <input name="assinanteNome" value={docForm.assinanteNome} onChange={handleDocFieldChange} className={inputClasses} />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>CPF do Assinante</label>
+                                <input name="assinanteCpf" value={docForm.assinanteCpf} onChange={handleDocFieldChange} className={inputClasses} />
+                            </div>
+                        </div>
+
+                        <div className="pt-2 space-y-3">
+                            <div className="flex items-center justify-between border-b pb-1.5">
+                                <h3 className="text-sm font-bold text-gray-800">Cronograma de Disciplinas</h3>
+                                <button
+                                    type="button"
+                                    onClick={handleAddDiscipline}
+                                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] hover:underline"
+                                >
+                                    <PlusIcon className="w-4 h-4" />
+                                    Adicionar
+                                </button>
+                            </div>
+                            {docForm.disciplinas.map((disc, idx) => (
+                                <div key={idx} className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-bold text-gray-600">Disciplina #{idx + 1}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleRemoveDiscipline(idx)}
+                                            className="text-red-500 hover:text-red-700 p-1"
+                                            title="Remover disciplina"
+                                        >
+                                            <TrashIcon className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                    <input
+                                        value={disc.nome}
+                                        onChange={(e) => handleDisciplineChange(idx, 'nome', e.target.value)}
+                                        placeholder="Nome da disciplina, código e horário"
+                                        className="w-full p-2 text-xs border border-gray-300 rounded-lg bg-white"
+                                    />
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <input
+                                            value={disc.inicio}
+                                            onChange={(e) => handleDisciplineChange(idx, 'inicio', e.target.value)}
+                                            placeholder="Início (DD/MM/AAAA)"
+                                            className="w-full p-2 text-xs border border-gray-300 rounded-lg bg-white"
+                                        />
+                                        <input
+                                            value={disc.termino}
+                                            onChange={(e) => handleDisciplineChange(idx, 'termino', e.target.value)}
+                                            placeholder="Término (DD/MM/AAAA)"
+                                            className="w-full p-2 text-xs border border-gray-300 rounded-lg bg-white"
+                                        />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row gap-2 pt-2">
+                            <button type="submit" disabled={docLoading} className="flex-1 bg-[var(--primary)] text-[var(--on-primary)] font-bold p-3 rounded-lg hover:opacity-90 disabled:opacity-70">
+                                {docLoading ? 'Salvando...' : 'Salvar Dados dos Documentos'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => navigate('/documents')}
+                                className="px-4 py-3 bg-gray-100 text-gray-700 font-bold rounded-lg hover:bg-gray-200 text-sm"
+                            >
+                                Ir para Documentos
+                            </button>
+                        </div>
                     </form>
                 ) : (
                     /* Password Change Form */
