@@ -8,6 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import type { User, UniversityName } from '../types';
 import { universityNames } from '../types';
 import { COURSE_LIST, UNIVERSITY_DETAILS, UNIVERSITY_LOGOS } from '../constants';
+import SearchableSelect from '../components/SearchableSelect';
 import { CameraIcon, ArrowPathIcon, SparklesIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
 import { db } from '../firebase';
 
@@ -328,18 +329,24 @@ const Register: React.FC = () => {
                         </div>
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                             <div>
-                                <label className="text-sm font-medium text-gray-700">Faculdade</label>
-                                <select name="university" value={formData.university} onChange={handleInputChange} className="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
-                                    <option value="">Selecione</option>
-                                    {universities.map(uni => <option key={uni.name} value={uni.name}>{uni.name}</option>)}
-                                </select>
+                                <label className="text-sm font-medium text-gray-700 mb-1 block">Faculdade</label>
+                                <SearchableSelect
+                                    value={formData.university || ''}
+                                    options={universities.map(uni => uni.name)}
+                                    onChange={(val) => handleInputChange({ target: { name: 'university', value: val } } as any)}
+                                    placeholder="Selecione a faculdade"
+                                    searchPlaceholder="Pesquisar faculdade..."
+                                />
                             </div>
                             <div>
-                                <label className="text-sm font-medium text-gray-700">Curso</label>
-                                <select name="course" value={formData.course} onChange={handleInputChange} className="mt-1 w-full p-2 border border-gray-300 rounded-lg" required>
-                                    <option value="">Selecione</option>
-                                    {COURSE_LIST.map(course => <option key={course} value={course}>{course}</option>)}
-                                </select>
+                                <label className="text-sm font-medium text-gray-700 mb-1 block">Curso</label>
+                                <SearchableSelect
+                                    value={formData.course || ''}
+                                    options={COURSE_LIST}
+                                    onChange={(val) => handleInputChange({ target: { name: 'course', value: val } } as any)}
+                                    placeholder="Selecione o curso"
+                                    searchPlaceholder="Pesquisar curso..."
+                                />
                             </div>
                         </div>
                         

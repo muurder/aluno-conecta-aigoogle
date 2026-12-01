@@ -33,13 +33,21 @@ export const UNIVERSITY_LOGOS: Record<UniversityName, string> = {
     "Anhanguera": "/logos/anhanguera.svg",
     "Anhembi Morumbi": "/logos/anhembimorumbi.svg",
     "Estacio": "/logos/estacio.svg",
+    "FGV": "/logos/fgv.svg",
+    "FIAP": "/logos/fiap.svg",
     "Fiesp": "/logos/fiesp.svg",
     "FMU": "/logos/fmu.svg",
+    "Impacta": "/logos/impacta.svg",
+    "Mackenzie": "/logos/mackenzie.svg",
+    "PUC-SP": "/logos/pucsp.svg",
     "São Judas": "/logos/saojudas.svg",
+    "SENAC": "/logos/senac.svg",
     "Uniasselvi": "/logos/uniasselvi.svg",
     "Unicid": "/logos/unicid.svg",
     "Unicsul": "/logos/unicsul.svg",
     "Unifesp": "/logos/unifesp.svg",
+    "UNINOVE": "/logos/uninove.svg",
+    "UNIP": "/logos/unip.svg",
     "USP": "/logos/usp.svg"
 };
 
@@ -47,13 +55,21 @@ export const UNIVERSITY_DETAILS: Record<UniversityName, { domain: string; campus
     "Anhanguera": { domain: "anhanguera.edu.br", campuses: ["Santana", "Taboão", "Guarulhos", "Osasco"] },
     "Anhembi Morumbi": { domain: "anhembi.br", campuses: ["Mooca", "Vila Olímpia", "Santo Amaro", "Paulista"] },
     "Estacio": { domain: "estacio.br", campuses: ["Conceição", "Jabaquara", "Barra Funda", "Tatuapé"] },
+    "FGV": { domain: "fgv.br", campuses: ["Paulista", "Bela Vista"] },
+    "FIAP": { domain: "fiap.com.br", campuses: ["Aclimação", "Paulista", "Vila Olímpia"] },
     "Fiesp": { domain: "fiesp.com.br", campuses: ["Paulista"] },
     "FMU": { domain: "fmu.br", campuses: ["Santo Amaro", "Liberdade", "Vila Mariana"] },
+    "Impacta": { domain: "impacta.edu.br", campuses: ["Barra Funda", "Paulista"] },
+    "Mackenzie": { domain: "mackenzie.br", campuses: ["Higienópolis", "Alphaville", "Campinas"] },
+    "PUC-SP": { domain: "pucsp.br", campuses: ["Perdizes", "Consolação", "Sorocaba"] },
     "São Judas": { domain: "saojudas.br", campuses: ["Mooca", "Paulista", "Butantã"] },
+    "SENAC": { domain: "sp.senac.br", campuses: ["Santo Amaro", "Lapa Scipião", "Aclimação"] },
     "Uniasselvi": { domain: "aluno.uniasselvi.com.br", campuses: ["Polo Pimentas", "Polo Paulista", "Polo Santo Amaro", "Polo Tatuapé", "Polo Santana", "EAD Digital"] },
     "Unicid": { domain: "cs.unicid.edu.br", campuses: ["Tatuapé", "Pinheiros", "Vila Maria", "Santo Amaro"] },
     "Unicsul": { domain: "unicsul.br", campuses: ["Liberdade", "Santo Amaro", "São Miguel Paulista", "Paulista"] },
     "Unifesp": { domain: "unifesp.br", campuses: ["Diadema", "Guarulhos", "São José dos Campos"] },
+    "UNINOVE": { domain: "uninove.br", campuses: ["Memorial", "Vergueiro", "Vila Maria", "Santo Amaro"] },
+    "UNIP": { domain: "unip.br", campuses: ["Paulista", "Tatuapé", "Vergueiro", "Alphaville", "Marquês"] },
     "USP": { domain: "usp.br", campuses: ["Butantã", "Leste", "São Francisco"] }
 };
 

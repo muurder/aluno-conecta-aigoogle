@@ -82,8 +82,8 @@ function inferCourseMetadata(courseName?: string): { cargaHoraria: string; durac
   };
 }
 
-function buildCourseSubjects(courseName?: string): DocumentSubjectItem[] {
-  if (courseName?.toLowerCase().includes('inteligência artificial')) {
+function buildCourseSubjects(courseName?: string, randomize = false): DocumentSubjectItem[] {
+  if (courseName?.toLowerCase().includes('inteligência artificial') && !randomize) {
     return DEFAULT_AI_SUBJECTS;
   }
   const courseKey = Object.keys(COURSE_SUBJECTS).find(
@@ -91,12 +91,42 @@ function buildCourseSubjects(courseName?: string): DocumentSubjectItem[] {
   );
   const rawList = courseKey ? COURSE_SUBJECTS[courseKey] : COURSE_SUBJECTS['Default'];
   const days = ['2-Segunda', '3-Terça', '4-Quarta', '5-Quinta', '6-Sexta'];
+  const shifts = ['Noturno das 19:30:00 às 22:00:00', 'Noturno das 20:30:00 às 22:00:00', 'Matutino das 08:00:00 às 10:30:00'];
+  const baseYear = new Date().getFullYear() + (randomize ? Math.floor(Math.random() * 2) : 0);
 
-  return rawList.slice(0, 5).map((name, idx) => ({
-    nome: `${name} (DISC_080_0${idx + 1}1) TURMA${1020 + idx} (${days[idx % days.length]} - Noturno das 19:30:00 às 22:00:00)`,
-    inicio: '15/02/2027',
-    termino: '03/07/2027',
-  }));
+  return rawList.slice(0, 5).map((name, idx) => {
+    const codeSuffix = randomize ? Math.floor(1000 + Math.random() * 8999) : 10 + idx;
+    const turma = randomize ? `TUR${Math.floor(100000 + Math.random() * 899999)}` : `TURMA${1020 + idx}`;
+    const shift = randomize ? shifts[Math.floor(Math.random() * shifts.length)] : 'Noturno das 19:30:00 às 22:00:00';
+    const startMonth = randomize ? String(Math.floor(Math.random() * 3) + 2).padStart(2, '0') : '02';
+    const endMonth = randomize ? String(Math.floor(Math.random() * 3) + 5).padStart(2, '0') : '07';
+    const startDay = randomize ? String(Math.floor(Math.random() * 20) + 5).padStart(2, '0') : '15';
+    const endDay = randomize ? String(Math.floor(Math.random() * 20) + 5).padStart(2, '0') : '03';
+
+    return {
+      nome: `${name} (SEAD_080_${codeSuffix}) ${turma} (${days[idx % days.length]} - ${shift})`,
+      inicio: `${startDay}/${startMonth}/${baseYear}`,
+      termino: `${endDay}/${endMonth}/${baseYear}`,
+    };
+  });
+}
+
+function getCourseEntryAndCompletion(duracaoStr: string): { entryDate: Date; cursoEntrada: string; cursoConclusao: string } {
+  const now = new Date();
+  const entryDate = new Date(now.getFullYear(), now.getMonth() - 4, now.getDate());
+  const entryMonth = String(entryDate.getMonth() + 1).padStart(2, '0');
+  const entryYear = entryDate.getFullYear();
+
+  const semesters = parseInt(duracaoStr, 10) || 5;
+  const endDate = new Date(entryDate.getFullYear(), entryDate.getMonth() + semesters * 6, 1);
+  const endMonth = String(endDate.getMonth() + 1).padStart(2, '0');
+  const endYear = endDate.getFullYear();
+
+  return {
+    entryDate,
+    cursoEntrada: `${entryMonth}/${entryYear}`,
+    cursoConclusao: `${endMonth}/${endYear}`,
+  };
 }
 
 function inferPoloCity(campus?: string): string {
@@ -115,6 +145,7 @@ export function getDefaultDocumentData(user: Partial<User>): Required<UserDocume
   const saved = user.documentData || {};
   const meta = inferCourseMetadata(user.course);
   const instMeta = user.university ? UNIVERSITY_INSTITUTIONAL_META[user.university] : undefined;
+  const { cursoEntrada, cursoConclusao } = getCourseEntryAndCompletion(saved.duracao || meta.duracao);
 
   return {
     rg: saved.rg ?? '/',
@@ -129,8 +160,8 @@ export function getDefaultDocumentData(user: Partial<User>): Required<UserDocume
     poloCidade: saved.poloCidade || inferPoloCity(user.campus),
     cargaHoraria: saved.cargaHoraria || meta.cargaHoraria,
     duracao: saved.duracao || meta.duracao,
-    cursoEntrada: saved.cursoEntrada || '02/2026',
-    cursoConclusao: saved.cursoConclusao || '12/2028',
+    cursoEntrada: saved.cursoEntrada || cursoEntrada,
+    cursoConclusao: saved.cursoConclusao || cursoConclusao,
     resolucaoMec:
       saved.resolucaoMec ||
       'Resolução MEC nº 414 de 24/08/2026, publicada no D.O.U nº 160, Seção 1, Pág. 84-85 de 25/08/2026',
@@ -140,7 +171,7 @@ export function getDefaultDocumentData(user: Partial<User>): Required<UserDocume
     disciplinas:
       saved.disciplinas && saved.disciplinas.length > 0
         ? saved.disciplinas
-        : buildCourseSubjects(user.course),
+        : buildCourseSubjects(user.course, false),
   };
 }
 
@@ -164,13 +195,14 @@ function generateValidFormatCpf(): string {
 export function generateFakeDocumentData(user: Partial<User>): Required<UserDocumentData> {
   const meta = inferCourseMetadata(user.course);
   const instMeta = user.university ? UNIVERSITY_INSTITUTIONAL_META[user.university] : undefined;
-  const semestersCount = parseInt(meta.duracao, 10) || 5;
-  const startYear = 2026;
-  const endYear = startYear + Math.ceil(semestersCount / 2);
+  const { entryDate, cursoEntrada, cursoConclusao } = getCourseEntryAndCompletion(meta.duracao);
+  const entryYear = entryDate.getFullYear();
+  const currentSemester = entryDate.getMonth() < 6 ? 1 : 2;
   const signers = [
     { nome: 'Rodrigo Murched Botelho', cpf: '370.667.348-74' },
     { nome: 'Mariana Albuquerque Souza', cpf: '284.915.630-12' },
     { nome: 'Carlos Eduardo Vasconcelos', cpf: '419.502.771-80' },
+    { nome: 'Fernanda Cristina Oliveira', cpf: '152.849.304-55' },
   ];
   const signer = signers[Math.floor(Math.random() * signers.length)];
   const modalities = [
@@ -178,32 +210,43 @@ export function generateFakeDocumentData(user: Partial<User>): Required<UserDocu
     'Presencial',
     'Semipresencial',
   ];
-  const modality =
-    user.university === 'Uniasselvi'
-      ? modalities[0]
-      : modalities[Math.floor(Math.random() * modalities.length)];
+  const regimes = ['semestral', 'modular', 'anual'];
+  const cities = [inferPoloCity(user.campus), 'GUARULHOS/SP', 'SÃO PAULO/SP', 'OSASCO/SP'];
+  const locais = [instMeta?.local || 'São Paulo/SP', 'Indaial/SC', 'São Paulo/SP', 'Campinas/SP'];
+  const periodPair =
+    currentSemester === 1
+      ? { ini: `01/01/${entryYear}`, fim: `30/06/${entryYear}` }
+      : { ini: `01/07/${entryYear}`, fim: `20/12/${entryYear}` };
 
   return {
     rg: `${randomDigits(2)}.${randomDigits(3)}.${randomDigits(3)}-${Math.floor(Math.random() * 9)}`,
     cpf: generateValidFormatCpf(),
-    matricula: user.rgm || randomDigits(8),
-    semestreModulo: `${Math.floor(Math.random() * 3) + 1}º semestre/módulo`,
-    anoSemestreLetivo: `${startYear + 1}/1`,
-    periodoInicio: `01/01/${startYear + 1}`,
-    periodoFim: `30/06/${startYear + 1}`,
-    regime: 'semestral',
-    modalidade: modality,
-    poloCidade: inferPoloCity(user.campus),
+    matricula: randomDigits(8),
+    semestreModulo: `${Math.floor(Math.random() * 4) + 1}º semestre/módulo`,
+    anoSemestreLetivo: `${entryYear}/${currentSemester}`,
+    periodoInicio: periodPair.ini,
+    periodoFim: periodPair.fim,
+    regime: regimes[Math.floor(Math.random() * regimes.length)],
+    modalidade: modalities[Math.floor(Math.random() * modalities.length)],
+    poloCidade: cities[Math.floor(Math.random() * cities.length)],
     cargaHoraria: meta.cargaHoraria,
     duracao: meta.duracao,
-    cursoEntrada: `02/${startYear}`,
-    cursoConclusao: `12/${endYear}`,
-    resolucaoMec: `Resolução MEC nº ${Math.floor(300 + Math.random() * 200)} de 24/08/2026, publicada no D.O.U nº 160, Seção 1, Pág. 84-85 de 25/08/2026`,
-    localEmissao: instMeta?.local || 'São Paulo/SP',
+    cursoEntrada,
+    cursoConclusao,
+    resolucaoMec: `Resolução MEC nº ${Math.floor(300 + Math.random() * 290)} de ${String(Math.floor(10 + Math.random() * 18))}/08/${entryYear}, publicada no D.O.U nº ${Math.floor(120 + Math.random() * 80)}, Seção 1, Pág. 84-85`,
+    localEmissao: locais[Math.floor(Math.random() * locais.length)],
     assinanteNome: signer.nome,
     assinanteCpf: signer.cpf,
-    disciplinas: buildCourseSubjects(user.course),
+    disciplinas: buildCourseSubjects(user.course, true),
   };
+}
+
+export function generateSingleDocumentField<K extends keyof UserDocumentData>(
+  field: K,
+  user: Partial<User>
+): NonNullable<UserDocumentData[K]> {
+  const full = generateFakeDocumentData(user);
+  return full[field] as NonNullable<UserDocumentData[K]>;
 }
 
 async function fetchSvgAsPngDataUrl(svgPath: string): Promise<{ dataUrl: string; ratio: number }> {

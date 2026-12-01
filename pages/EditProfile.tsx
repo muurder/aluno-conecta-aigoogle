@@ -8,7 +8,8 @@ import { useTheme } from '../context/ThemeContext';
 import { User, UniversityName, UserDocumentData, DocumentSubjectItem } from '../types';
 import { universityNames } from '../types';
 import { COURSE_LIST, UNIVERSITY_DETAILS } from '../constants';
-import { getDefaultDocumentData, generateFakeDocumentData } from '../utils/documentPdf';
+import { getDefaultDocumentData, generateFakeDocumentData, generateSingleDocumentField } from '../utils/documentPdf';
+import SearchableSelect from '../components/SearchableSelect';
 import { ArrowLeftIcon, CameraIcon } from '@heroicons/react/24/solid';
 import { ArrowPathIcon, CheckCircleIcon, ExclamationCircleIcon, XMarkIcon, PlusIcon, TrashIcon, SparklesIcon } from '@heroicons/react/24/outline';
 
@@ -137,8 +138,9 @@ const EditProfile: React.FC = () => {
         return null;
     }
     
-    const initialTab = searchParams.get('tab') === 'documents' ? 'documents' : 'profile';
-    const [activeSubTab, setActiveSubTab] = useState<'profile' | 'documents' | 'password'>(initialTab);
+    const tabParam = searchParams.get('tab');
+    const activeSubTab: 'profile' | 'documents' | 'password' =
+        tabParam === 'documents' ? 'documents' : tabParam === 'password' ? 'password' : 'profile';
     const [formData, setFormData] = useState<User>(user);
     const [docForm, setDocForm] = useState<Required<UserDocumentData>>(() => getDefaultDocumentData(user));
     const [docLoading, setDocLoading] = useState(false);
@@ -297,7 +299,12 @@ const EditProfile: React.FC = () => {
     const handleAutoFillFakeDocs = () => {
         const fakeData = generateFakeDocumentData(formData);
         setDocForm(fakeData);
-        setToast({ show: true, message: 'Campos preenchidos automaticamente com dados fictícios!', type: 'success' });
+        setToast({ show: true, message: 'Todos os campos foram gerados com dados fictícios!', type: 'success' });
+    };
+
+    const handleGenerateSingleField = <K extends keyof UserDocumentData>(field: K) => {
+        const newVal = generateSingleDocumentField(field, formData);
+        setDocForm(prev => ({ ...prev, [field]: newVal }));
     };
 
     const handleSaveDocuments = async (e: React.FormEvent) => {
@@ -361,36 +368,14 @@ const EditProfile: React.FC = () => {
                 <button onClick={() => navigate(-1)} className="mr-4 p-1 rounded-full hover:bg-gray-100 transition" style={{ minWidth: 36, minHeight: 36 }}>
                     <ArrowLeftIcon className="w-6 h-6" />
                 </button>
-                <h1 className="font-bold text-lg">Editar Informações</h1>
+                <h1 className="font-bold text-lg">
+                    {activeSubTab === 'documents'
+                        ? 'Editar Documentos'
+                        : activeSubTab === 'password'
+                        ? 'Alterar Senha'
+                        : 'Meus Dados Pessoais'}
+                </h1>
             </header>
-
-            {/* Sub-tabs selector for Profile, Documents Data, and Password Reset */}
-            <div className="flex bg-white border-b px-4 gap-5 sticky top-[57px] z-10 overflow-x-auto">
-                <button 
-                    onClick={() => setActiveSubTab('profile')} 
-                    className={`pb-3 pt-3 font-bold text-sm transition relative whitespace-nowrap ${activeSubTab === 'profile' ? 'text-[var(--primary)] border-b-2 border-[var(--primary)]' : 'text-gray-400 hover:text-gray-600'}`}
-                    style={{ minHeight: 44 }}
-                    type="button"
-                >
-                    Dados Pessoais
-                </button>
-                <button 
-                    onClick={() => setActiveSubTab('documents')} 
-                    className={`pb-3 pt-3 font-bold text-sm transition relative whitespace-nowrap ${activeSubTab === 'documents' ? 'text-[var(--primary)] border-b-2 border-[var(--primary)]' : 'text-gray-400 hover:text-gray-600'}`}
-                    style={{ minHeight: 44 }}
-                    type="button"
-                >
-                    Editar meus documentos
-                </button>
-                <button 
-                    onClick={() => setActiveSubTab('password')} 
-                    className={`pb-3 pt-3 font-bold text-sm transition relative whitespace-nowrap ${activeSubTab === 'password' ? 'text-[var(--primary)] border-b-2 border-[var(--primary)]' : 'text-gray-400 hover:text-gray-600'}`}
-                    style={{ minHeight: 44 }}
-                    type="button"
-                >
-                    Segurança e Senha
-                </button>
-            </div>
 
             <main className="flex-grow overflow-y-auto p-4 max-w-lg mx-auto w-full space-y-6">
                 {activeSubTab === 'profile' ? (
@@ -446,25 +431,23 @@ const EditProfile: React.FC = () => {
                         <h2 className="text-lg font-bold text-gray-800 border-b pb-2 pt-4">Dados Acadêmicos</h2>
                          <div>
                             <label className={labelClasses}>Faculdade</label>
-                            <div className="relative">
-                                <select name="university" value={formData.university} onChange={handleInputChange} className={selectClasses} required>
-                                    {universities.map(uni => <option key={uni.name} value={uni.name}>{uni.name}</option>)}
-                                </select>
-                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-700">
-                                    <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
-                                </div>
-                            </div>
+                            <SearchableSelect
+                                value={formData.university}
+                                options={universities.map(uni => uni.name)}
+                                onChange={(val) => handleInputChange({ target: { name: 'university', value: val } } as any)}
+                                placeholder="Selecione a faculdade"
+                                searchPlaceholder="Pesquisar faculdade..."
+                            />
                         </div>
                         <div>
                             <label className={labelClasses}>Curso</label>
-                            <div className="relative">
-                                <select name="course" value={formData.course} onChange={handleInputChange} className={selectClasses} required>
-                                    {COURSE_LIST.map(course => <option key={course} value={course}>{course}</option>)}
-                                </select>
-                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-700">
-                                    <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
-                                </div>
-                            </div>
+                            <SearchableSelect
+                                value={formData.course}
+                                options={COURSE_LIST}
+                                onChange={(val) => handleInputChange({ target: { name: 'course', value: val } } as any)}
+                                placeholder="Selecione o curso"
+                                searchPlaceholder="Pesquisar curso..."
+                            />
                         </div>
                          <div>
                             <label className={labelClasses}>Campus</label>
@@ -544,84 +527,134 @@ const EditProfile: React.FC = () => {
                         </button>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label className={labelClasses}>RG</label>
-                                <input name="rg" value={docForm.rg} onChange={handleDocFieldChange} className={inputClasses} placeholder="Ex: 12.345.678-9 ou /" />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>CPF</label>
-                                <input name="cpf" value={docForm.cpf} onChange={handleDocFieldChange} className={inputClasses} placeholder="000.000.000-00" />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Matrícula</label>
-                                <input name="matricula" value={docForm.matricula} onChange={handleDocFieldChange} className={inputClasses} />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Semestre / Módulo</label>
-                                <input name="semestreModulo" value={docForm.semestreModulo} onChange={handleDocFieldChange} className={inputClasses} />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Ano / Semestre Letivo</label>
-                                <input name="anoSemestreLetivo" value={docForm.anoSemestreLetivo} onChange={handleDocFieldChange} className={inputClasses} placeholder="2027/1" />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Regime</label>
-                                <input name="regime" value={docForm.regime} onChange={handleDocFieldChange} className={inputClasses} placeholder="semestral" />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Início do Período Letivo</label>
-                                <input name="periodoInicio" value={docForm.periodoInicio} onChange={handleDocFieldChange} className={inputClasses} placeholder="01/01/2027" />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Término do Período Letivo</label>
-                                <input name="periodoFim" value={docForm.periodoFim} onChange={handleDocFieldChange} className={inputClasses} placeholder="30/06/2027" />
-                            </div>
+                            {(
+                                [
+                                    { field: 'rg', label: 'RG', placeholder: 'Ex: 12.345.678-9 ou /' },
+                                    { field: 'cpf', label: 'CPF', placeholder: '000.000.000-00' },
+                                    { field: 'matricula', label: 'Matrícula', placeholder: '44152676' },
+                                    { field: 'semestreModulo', label: 'Semestre / Módulo', placeholder: '1º semestre/módulo' },
+                                    { field: 'anoSemestreLetivo', label: 'Ano / Semestre Letivo', placeholder: '2026/2' },
+                                    { field: 'regime', label: 'Regime', placeholder: 'semestral' },
+                                    { field: 'periodoInicio', label: 'Início do Período Letivo', placeholder: '01/07/2026' },
+                                    { field: 'periodoFim', label: 'Término do Período Letivo', placeholder: '20/12/2026' },
+                                ] as const
+                            ).map(({ field, label, placeholder }) => (
+                                <div key={field}>
+                                    <div className="flex items-center justify-between mb-1">
+                                        <label className="text-sm font-medium text-gray-600">{label}</label>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleGenerateSingleField(field)}
+                                            className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition"
+                                            title={`Gerar ${label} aleatório`}
+                                        >
+                                            <ArrowPathIcon className="w-3 h-3" />
+                                            Gerar
+                                        </button>
+                                    </div>
+                                    <input
+                                        name={field}
+                                        value={docForm[field] as string}
+                                        onChange={handleDocFieldChange}
+                                        className={inputClasses}
+                                        placeholder={placeholder}
+                                    />
+                                </div>
+                            ))}
                         </div>
 
                         <div>
-                            <label className={labelClasses}>Modalidade</label>
+                            <div className="flex items-center justify-between mb-1">
+                                <label className="text-sm font-medium text-gray-600">Modalidade</label>
+                                <button
+                                    type="button"
+                                    onClick={() => handleGenerateSingleField('modalidade')}
+                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition"
+                                >
+                                    <ArrowPathIcon className="w-3 h-3" />
+                                    Gerar
+                                </button>
+                            </div>
                             <input name="modalidade" value={docForm.modalidade} onChange={handleDocFieldChange} className={inputClasses} />
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label className={labelClasses}>Cidade do Polo</label>
-                                <input name="poloCidade" value={docForm.poloCidade} onChange={handleDocFieldChange} className={inputClasses} placeholder="GUARULHOS/SP" />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Local de Emissão</label>
-                                <input name="localEmissao" value={docForm.localEmissao} onChange={handleDocFieldChange} className={inputClasses} placeholder="Indaial/SC" />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Carga Horária</label>
-                                <input name="cargaHoraria" value={docForm.cargaHoraria} onChange={handleDocFieldChange} className={inputClasses} placeholder="2025 horas" />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Duração do Curso</label>
-                                <input name="duracao" value={docForm.duracao} onChange={handleDocFieldChange} className={inputClasses} placeholder="5 semestres" />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Entrada no Curso</label>
-                                <input name="cursoEntrada" value={docForm.cursoEntrada} onChange={handleDocFieldChange} className={inputClasses} placeholder="02/2026" />
-                            </div>
-                            <div>
-                                <label className={labelClasses}>Finalização (Ano/Data)</label>
-                                <input name="cursoConclusao" value={docForm.cursoConclusao} onChange={handleDocFieldChange} className={inputClasses} placeholder="12/2028" />
-                            </div>
+                            {(
+                                [
+                                    { field: 'poloCidade', label: 'Cidade do Polo', placeholder: 'GUARULHOS/SP' },
+                                    { field: 'localEmissao', label: 'Local de Emissão', placeholder: 'Indaial/SC' },
+                                    { field: 'cargaHoraria', label: 'Carga Horária', placeholder: '2025 horas' },
+                                    { field: 'duracao', label: 'Duração do Curso', placeholder: '5 semestres' },
+                                    { field: 'cursoEntrada', label: 'Entrada no Curso', placeholder: '08/2026' },
+                                    { field: 'cursoConclusao', label: 'Finalização (Ano/Data)', placeholder: '02/2029' },
+                                ] as const
+                            ).map(({ field, label, placeholder }) => (
+                                <div key={field}>
+                                    <div className="flex items-center justify-between mb-1">
+                                        <label className="text-sm font-medium text-gray-600">{label}</label>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleGenerateSingleField(field)}
+                                            className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition"
+                                            title={`Gerar ${label} aleatório`}
+                                        >
+                                            <ArrowPathIcon className="w-3 h-3" />
+                                            Gerar
+                                        </button>
+                                    </div>
+                                    <input
+                                        name={field}
+                                        value={docForm[field] as string}
+                                        onChange={handleDocFieldChange}
+                                        className={inputClasses}
+                                        placeholder={placeholder}
+                                    />
+                                </div>
+                            ))}
                         </div>
 
                         <div>
-                            <label className={labelClasses}>Resolução MEC / Reconhecimento</label>
+                            <div className="flex items-center justify-between mb-1">
+                                <label className="text-sm font-medium text-gray-600">Resolução MEC / Reconhecimento</label>
+                                <button
+                                    type="button"
+                                    onClick={() => handleGenerateSingleField('resolucaoMec')}
+                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition"
+                                >
+                                    <ArrowPathIcon className="w-3 h-3" />
+                                    Gerar
+                                </button>
+                            </div>
                             <textarea name="resolucaoMec" value={docForm.resolucaoMec} onChange={handleDocFieldChange} rows={2} className={inputClasses} />
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label className={labelClasses}>Assinante (ICP-Brasil)</label>
+                                <div className="flex items-center justify-between mb-1">
+                                    <label className="text-sm font-medium text-gray-600">Assinante (ICP-Brasil)</label>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleGenerateSingleField('assinanteNome')}
+                                        className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition"
+                                    >
+                                        <ArrowPathIcon className="w-3 h-3" />
+                                        Gerar
+                                    </button>
+                                </div>
                                 <input name="assinanteNome" value={docForm.assinanteNome} onChange={handleDocFieldChange} className={inputClasses} />
                             </div>
                             <div>
-                                <label className={labelClasses}>CPF do Assinante</label>
+                                <div className="flex items-center justify-between mb-1">
+                                    <label className="text-sm font-medium text-gray-600">CPF do Assinante</label>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleGenerateSingleField('assinanteCpf')}
+                                        className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition"
+                                    >
+                                        <ArrowPathIcon className="w-3 h-3" />
+                                        Gerar
+                                    </button>
+                                </div>
                                 <input name="assinanteCpf" value={docForm.assinanteCpf} onChange={handleDocFieldChange} className={inputClasses} />
                             </div>
                         </div>
@@ -629,14 +662,24 @@ const EditProfile: React.FC = () => {
                         <div className="pt-2 space-y-3">
                             <div className="flex items-center justify-between border-b pb-1.5">
                                 <h3 className="text-sm font-bold text-gray-800">Cronograma de Disciplinas</h3>
-                                <button
-                                    type="button"
-                                    onClick={handleAddDiscipline}
-                                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] hover:underline"
+                                <div className="flex items-center gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleGenerateSingleField('disciplinas')}
+                                        className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition"
+                                    >
+                                        <ArrowPathIcon className="w-3 h-3" />
+                                        Gerar Disciplinas
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleAddDiscipline}
+                                        className="inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] hover:underline"
                                 >
                                     <PlusIcon className="w-4 h-4" />
                                     Adicionar
                                 </button>
+                                </div>
                             </div>
                             {docForm.disciplinas.map((disc, idx) => (
                                 <div key={idx} className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-2">

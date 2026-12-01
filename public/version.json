@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "url": "https://github.com/muurder/aluno-conecta-aigoogle/releases/download/latest/portal-do-estudante.apk",
-  "releaseNotes": "Atalhos para Meus Documentos e Editar Documentos no Perfil, Dashboard e Carteirinha Virtual; datas de entrada e finalização do curso na carteirinha; preenchimento automático com dados fictícios e suporte dinâmico de logo e disciplinas para qualquer faculdade e curso no PDF."
+  "releaseNotes": "Novas faculdades (UNIP, UNINOVE, Mackenzie, PUC-SP, FIAP, SENAC, FGV e Impacta), campo de busca para faculdade e curso, separação de Alterar Senha/Editar Documentos/Dados Pessoais no Perfil, entrada no curso automática (4 meses atrás) e gerador individual por campo no editor de documentos."
 }

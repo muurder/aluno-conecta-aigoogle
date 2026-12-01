@@ -5,7 +5,7 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ChevronRightIcon, UserCircleIcon, CameraIcon, XMarkIcon } from '@heroicons/react/24/solid';
-import { IdentificationIcon, UserIcon as UserOutlineIcon, DocumentDuplicateIcon, DocumentTextIcon, QuestionMarkCircleIcon, ArrowLeftOnRectangleIcon, ChartBarIcon, EnvelopeIcon, ChatBubbleBottomCenterTextIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
+import { IdentificationIcon, UserIcon as UserOutlineIcon, DocumentDuplicateIcon, DocumentTextIcon, QuestionMarkCircleIcon, ArrowLeftOnRectangleIcon, ChartBarIcon, EnvelopeIcon, ChatBubbleBottomCenterTextIcon, PencilSquareIcon, KeyIcon } from '@heroicons/react/24/outline';
 import { UNIVERSITY_DETAILS } from '../constants';
 
 const ContactModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -156,6 +156,11 @@ const Profile: React.FC = () => {
           icon={<PencilSquareIcon className="w-6 h-6" />}
           label="Editar Documentos"
           onClick={() => navigate('/edit-profile?tab=documents')}
+        />
+        <MenuItem
+          icon={<KeyIcon className="w-6 h-6" />}
+          label="Alterar Senha"
+          onClick={() => navigate('/edit-profile?tab=password')}
         />
         <MenuItem
           icon={<DocumentTextIcon className="w-6 h-6" />}
