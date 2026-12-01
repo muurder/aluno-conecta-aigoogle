@@ -31,6 +31,8 @@ export interface UserDocumentData {
   poloCidade?: string;
   cargaHoraria?: string;
   duracao?: string;
+  cursoEntrada?: string;
+  cursoConclusao?: string;
   resolucaoMec?: string;
   localEmissao?: string;
   assinanteNome?: string;

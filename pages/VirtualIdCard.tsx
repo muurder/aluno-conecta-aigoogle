@@ -4,9 +4,10 @@ import { useAuth } from '../context/AuthContext';
 import { storage } from '../firebase';
 import { getStorage, ref as storageRef, getBlob } from 'firebase/storage';
 import StudentIdCard from '../components/StudentIdCard';
-import { ArrowLeftIcon, ArrowPathIcon } from '@heroicons/react/24/solid';
+import { ArrowLeftIcon, ArrowPathIcon, PencilSquareIcon, DocumentTextIcon, CalendarDaysIcon } from '@heroicons/react/24/solid';
 import { jsPDF } from 'jspdf';
 import { COURSE_SUBJECTS, UNIVERSITY_LOGOS } from '../constants';
+import { getDefaultDocumentData } from '../utils/documentPdf';
 
 const VirtualIdCard: React.FC = () => {
   const { user } = useAuth();
@@ -617,20 +618,64 @@ const VirtualIdCard: React.FC = () => {
           {activeTab === 'card' ? (
               <div className="flex flex-col items-center w-full">
                   <StudentIdCard ref={cardRef} user={user || {}} />
-                  <button
-                      onClick={handleDownloadPDF}
-                      disabled={downloading}
-                      className="mt-8 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-all transform hover:scale-105 active:scale-95 disabled:opacity-75 disabled:scale-100 disabled:cursor-not-allowed text-sm uppercase tracking-wider"
-                  >
-                      {downloading ? (
-                          <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white"></div>
-                      ) : (
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
-                          </svg>
-                      )}
-                      <span>{downloading ? 'Gerando PDF...' : 'Baixar PDF'}</span>
-                  </button>
+
+                  {/* Course Entry & Expected Completion Dates */}
+                  {(() => {
+                      const docInfo = getDefaultDocumentData(user || {});
+                      return (
+                          <div className="mt-5 w-full max-w-sm bg-white border border-gray-200 rounded-2xl p-3.5 shadow-sm grid grid-cols-2 gap-3 text-left">
+                              <div className="flex items-center gap-2.5">
+                                  <div className="p-2 rounded-xl bg-amber-50 text-amber-600 shrink-0">
+                                      <CalendarDaysIcon className="w-4 h-4" />
+                                  </div>
+                                  <div className="min-w-0">
+                                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Entrada no Curso</p>
+                                      <p className="text-xs font-extrabold text-gray-800 truncate">{docInfo.cursoEntrada}</p>
+                                  </div>
+                              </div>
+                              <div className="flex items-center gap-2.5">
+                                  <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+                                      <CalendarDaysIcon className="w-4 h-4" />
+                                  </div>
+                                  <div className="min-w-0">
+                                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Finalização (Ano)</p>
+                                      <p className="text-xs font-extrabold text-gray-800 truncate">{docInfo.cursoConclusao}</p>
+                                  </div>
+                              </div>
+                          </div>
+                      );
+                  })()}
+
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-3 w-full max-w-sm">
+                      <button
+                          onClick={handleDownloadPDF}
+                          disabled={downloading}
+                          className="flex-1 min-w-[140px] flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-5 rounded-full shadow-lg transition-all transform hover:scale-105 active:scale-95 disabled:opacity-75 disabled:scale-100 disabled:cursor-not-allowed text-xs uppercase tracking-wider"
+                      >
+                          {downloading ? (
+                              <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white"></div>
+                          ) : (
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                              </svg>
+                          )}
+                          <span>{downloading ? 'Gerando PDF...' : 'Baixar PDF'}</span>
+                      </button>
+                      <button
+                          onClick={() => navigate('/edit-profile?tab=documents')}
+                          className="flex items-center justify-center gap-1.5 bg-white hover:bg-gray-50 text-gray-800 border border-gray-300 font-bold py-3 px-4 rounded-full shadow-sm transition text-xs uppercase tracking-wider"
+                      >
+                          <PencilSquareIcon className="w-4 h-4 text-gray-600" />
+                          <span>Editar Docs</span>
+                      </button>
+                      <button
+                          onClick={() => navigate('/documents')}
+                          className="w-full flex items-center justify-center gap-1.5 bg-gray-900 hover:bg-gray-800 text-yellow-400 font-bold py-2.5 px-4 rounded-full shadow-sm transition text-xs uppercase tracking-wider"
+                      >
+                          <DocumentTextIcon className="w-4 h-4" />
+                          <span>Meus Documentos</span>
+                      </button>
+                  </div>
               </div>
           ) : (
               <QRCodeGenerator />

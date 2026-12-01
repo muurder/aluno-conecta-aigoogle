@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { User, UserDocumentData, DocumentSubjectItem } from '../types';
-import { COURSE_SUBJECTS, UNIVERSITY_LOGOS } from '../constants';
+import { COURSE_SUBJECTS, UNIVERSITY_DETAILS, UNIVERSITY_LOGOS } from '../constants';
 
 const DEFAULT_AI_SUBJECTS: DocumentSubjectItem[] = [
   {
@@ -30,20 +30,91 @@ const DEFAULT_AI_SUBJECTS: DocumentSubjectItem[] = [
   },
 ];
 
-export function getDefaultDocumentData(user: Partial<User>): Required<UserDocumentData> {
-  const isAiCourse = user.course?.toLowerCase().includes('inteligência artificial');
-  const courseKey = Object.keys(COURSE_SUBJECTS).find(
-    (key) => key.toLowerCase() === (user.course || '').toLowerCase()
-  );
-  const fallbackSubjects = (courseKey ? COURSE_SUBJECTS[courseKey] : COURSE_SUBJECTS['Default']).slice(0, 5).map(
-    (name, idx) => ({
-      nome: `${name} (SEAD_080_01${idx + 1}0) (Noturno 20:30 às 22:00)`,
-      inicio: '15/02/2027',
-      termino: '03/07/2027',
-    })
-  );
+const UNIVERSITY_INSTITUTIONAL_META: Record<
+  string,
+  { razaoSocial: string; portaria: string; endereco: string; fone: string; validador: string; local: string }
+> = {
+  Uniasselvi: {
+    razaoSocial: 'CENTRO UNIVERSITÁRIO LEONARDO DA VINCI — SOCIEDADE EDUCACIONAL LEONARDO DA VINCI S/S LTDA',
+    portaria: 'Recredenciado pela Portaria nº 876, de 28 de novembro de 2025, publicada no DOU de 01/12/2025.',
+    endereco: 'Rua Doutor Pedrinho, Nº 79 - Bairro Rio Morto - CEP 89082-262 - Indaial/SC',
+    fone: 'Fone: (47) 3281-9000',
+    validador: 'validador.vitru.com.br',
+    local: 'Indaial/SC',
+  },
+};
 
+function inferCourseMetadata(courseName?: string): { cargaHoraria: string; duracao: string; degreePrefix: string } {
+  const c = (courseName || '').toLowerCase();
+  if (c.includes('mba') || c.includes('especialização') || c.includes('pós')) {
+    return {
+      cargaHoraria: '360 horas',
+      duracao: '2 semestres',
+      degreePrefix: 'Curso de Pós-Graduação Lato Sensu em',
+    };
+  }
+  if (
+    c.includes('inteligência artificial') ||
+    c.includes('análise e desenvolvimento') ||
+    c.includes('ciência de dados') ||
+    c.includes('gastronomia') ||
+    c.includes('logística') ||
+    c.includes('marketing') ||
+    c.includes('design de interiores')
+  ) {
+    return {
+      cargaHoraria: '2025 horas',
+      duracao: '5 semestres',
+      degreePrefix: 'Curso Superior de Tecnologia em',
+    };
+  }
+  if (c.includes('engenharia') || c.includes('direito') || c.includes('medicina') || c.includes('arquitetura') || c.includes('psicologia')) {
+    return {
+      cargaHoraria: '3600 horas',
+      duracao: '10 semestres',
+      degreePrefix: 'Curso de Graduação em',
+    };
+  }
+  return {
+    cargaHoraria: '3200 horas',
+    duracao: '8 semestres',
+    degreePrefix: 'Curso de Graduação em',
+  };
+}
+
+function buildCourseSubjects(courseName?: string): DocumentSubjectItem[] {
+  if (courseName?.toLowerCase().includes('inteligência artificial')) {
+    return DEFAULT_AI_SUBJECTS;
+  }
+  const courseKey = Object.keys(COURSE_SUBJECTS).find(
+    (key) => key.toLowerCase() === (courseName || '').toLowerCase()
+  );
+  const rawList = courseKey ? COURSE_SUBJECTS[courseKey] : COURSE_SUBJECTS['Default'];
+  const days = ['2-Segunda', '3-Terça', '4-Quarta', '5-Quinta', '6-Sexta'];
+
+  return rawList.slice(0, 5).map((name, idx) => ({
+    nome: `${name} (DISC_080_0${idx + 1}1) TURMA${1020 + idx} (${days[idx % days.length]} - Noturno das 19:30:00 às 22:00:00)`,
+    inicio: '15/02/2027',
+    termino: '03/07/2027',
+  }));
+}
+
+function inferPoloCity(campus?: string): string {
+  const c = (campus || '').trim();
+  if (!c) return 'SÃO PAULO/SP';
+  if (c.toLowerCase().includes('pimentas') || c.toLowerCase().includes('guarulhos')) {
+    return 'GUARULHOS/SP';
+  }
+  if (c.toLowerCase().includes('diadema')) return 'DIADEMA/SP';
+  if (c.toLowerCase().includes('osasco')) return 'OSASCO/SP';
+  if (c.toLowerCase().includes('campos')) return 'SÃO JOSÉ DOS CAMPOS/SP';
+  return `${c.replace(/^polo\s+/i, '').toUpperCase()}/SP`;
+}
+
+export function getDefaultDocumentData(user: Partial<User>): Required<UserDocumentData> {
   const saved = user.documentData || {};
+  const meta = inferCourseMetadata(user.course);
+  const instMeta = user.university ? UNIVERSITY_INSTITUTIONAL_META[user.university] : undefined;
 
   return {
     rg: saved.rg ?? '/',
@@ -55,54 +126,121 @@ export function getDefaultDocumentData(user: Partial<User>): Required<UserDocume
     periodoFim: saved.periodoFim || '30/06/2027',
     regime: saved.regime || 'semestral',
     modalidade: saved.modalidade || 'Ensino a Distância / Semipresencial-flex',
-    poloCidade: saved.poloCidade || (user.campus?.toLowerCase().includes('pimentas') ? 'GUARULHOS/SP' : `${(user.campus || 'SÃO PAULO').toUpperCase()}/SP`),
-    cargaHoraria: saved.cargaHoraria || '2025 horas',
-    duracao: saved.duracao || '5 semestres',
+    poloCidade: saved.poloCidade || inferPoloCity(user.campus),
+    cargaHoraria: saved.cargaHoraria || meta.cargaHoraria,
+    duracao: saved.duracao || meta.duracao,
+    cursoEntrada: saved.cursoEntrada || '02/2026',
+    cursoConclusao: saved.cursoConclusao || '12/2028',
     resolucaoMec:
       saved.resolucaoMec ||
       'Resolução MEC nº 414 de 24/08/2026, publicada no D.O.U nº 160, Seção 1, Pág. 84-85 de 25/08/2026',
-    localEmissao: saved.localEmissao || 'Indaial/SC',
+    localEmissao: saved.localEmissao || instMeta?.local || 'São Paulo/SP',
     assinanteNome: saved.assinanteNome || 'Rodrigo Murched Botelho',
     assinanteCpf: saved.assinanteCpf || '370.667.348-74',
     disciplinas:
       saved.disciplinas && saved.disciplinas.length > 0
         ? saved.disciplinas
-        : isAiCourse
-        ? DEFAULT_AI_SUBJECTS
-        : fallbackSubjects,
+        : buildCourseSubjects(user.course),
   };
 }
 
-async function fetchSvgAsPngDataUrl(svgPath: string, width = 924, height = 119): Promise<string> {
+function randomDigits(count: number): string {
+  return Array.from({ length: count }, () => Math.floor(Math.random() * 10)).join('');
+}
+
+function generateValidFormatCpf(): string {
+  const n = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10));
+  const calc = (base: number[]) => {
+    const sum = base.reduce((acc, v, i) => acc + v * (base.length + 1 - i), 0);
+    const mod = sum % 11;
+    return mod < 2 ? 0 : 11 - mod;
+  };
+  const d1 = calc(n);
+  const d2 = calc([...n, d1]);
+  const full = [...n, d1, d2].join('');
+  return `${full.slice(0, 3)}.${full.slice(3, 6)}.${full.slice(6, 9)}-${full.slice(9, 11)}`;
+}
+
+export function generateFakeDocumentData(user: Partial<User>): Required<UserDocumentData> {
+  const meta = inferCourseMetadata(user.course);
+  const instMeta = user.university ? UNIVERSITY_INSTITUTIONAL_META[user.university] : undefined;
+  const semestersCount = parseInt(meta.duracao, 10) || 5;
+  const startYear = 2026;
+  const endYear = startYear + Math.ceil(semestersCount / 2);
+  const signers = [
+    { nome: 'Rodrigo Murched Botelho', cpf: '370.667.348-74' },
+    { nome: 'Mariana Albuquerque Souza', cpf: '284.915.630-12' },
+    { nome: 'Carlos Eduardo Vasconcelos', cpf: '419.502.771-80' },
+  ];
+  const signer = signers[Math.floor(Math.random() * signers.length)];
+  const modalities = [
+    'Ensino a Distância / Semipresencial-flex',
+    'Presencial',
+    'Semipresencial',
+  ];
+  const modality =
+    user.university === 'Uniasselvi'
+      ? modalities[0]
+      : modalities[Math.floor(Math.random() * modalities.length)];
+
+  return {
+    rg: `${randomDigits(2)}.${randomDigits(3)}.${randomDigits(3)}-${Math.floor(Math.random() * 9)}`,
+    cpf: generateValidFormatCpf(),
+    matricula: user.rgm || randomDigits(8),
+    semestreModulo: `${Math.floor(Math.random() * 3) + 1}º semestre/módulo`,
+    anoSemestreLetivo: `${startYear + 1}/1`,
+    periodoInicio: `01/01/${startYear + 1}`,
+    periodoFim: `30/06/${startYear + 1}`,
+    regime: 'semestral',
+    modalidade: modality,
+    poloCidade: inferPoloCity(user.campus),
+    cargaHoraria: meta.cargaHoraria,
+    duracao: meta.duracao,
+    cursoEntrada: `02/${startYear}`,
+    cursoConclusao: `12/${endYear}`,
+    resolucaoMec: `Resolução MEC nº ${Math.floor(300 + Math.random() * 200)} de 24/08/2026, publicada no D.O.U nº 160, Seção 1, Pág. 84-85 de 25/08/2026`,
+    localEmissao: instMeta?.local || 'São Paulo/SP',
+    assinanteNome: signer.nome,
+    assinanteCpf: signer.cpf,
+    disciplinas: buildCourseSubjects(user.course),
+  };
+}
+
+async function fetchSvgAsPngDataUrl(svgPath: string): Promise<{ dataUrl: string; ratio: number }> {
   try {
     const res = await fetch(svgPath);
-    if (!res.ok) return '';
+    if (!res.ok) return { dataUrl: '', ratio: 4 };
     const svgText = await res.text();
     const svgBlob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
     const svgUrl = URL.createObjectURL(svgBlob);
-    return await new Promise<string>((resolve) => {
+    return await new Promise<{ dataUrl: string; ratio: number }>((resolve) => {
       const img = new Image();
       img.onload = () => {
+        const naturalW = img.naturalWidth || 400;
+        const naturalH = img.naturalHeight || 100;
+        const ratio = naturalW / naturalH;
+        const targetW = 600;
+        const targetH = Math.max(40, Math.round(targetW / ratio));
         const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
+        canvas.width = targetW;
+        canvas.height = targetH;
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL('image/png'));
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          resolve({ dataUrl: canvas.toDataURL('image/png'), ratio });
         } else {
-          resolve('');
+          resolve({ dataUrl: '', ratio });
         }
         URL.revokeObjectURL(svgUrl);
       };
       img.onerror = () => {
         URL.revokeObjectURL(svgUrl);
-        resolve('');
+        resolve({ dataUrl: '', ratio: 4 });
       };
       img.src = svgUrl;
     });
   } catch {
-    return '';
+    return { dataUrl: '', ratio: 4 };
   }
 }
 
@@ -139,11 +277,20 @@ export async function buildDocumentPdf(
   const pageWidth = pdf.internal.pageSize.getWidth(); // 210mm
   const pageHeight = pdf.internal.pageSize.getHeight(); // 297mm
   const docData = getDefaultDocumentData(user);
+  const courseMeta = inferCourseMetadata(user.course);
   const isUniasselvi =
     user.university?.trim().toLowerCase() === 'uniasselvi' ||
     user.theme?.trim().toLowerCase() === 'uniasselvi';
 
-  const logoPng = isUniasselvi ? await fetchSvgAsPngDataUrl(UNIVERSITY_LOGOS['Uniasselvi']) : '';
+  const logoPath = user.university
+    ? UNIVERSITY_LOGOS[user.university as keyof typeof UNIVERSITY_LOGOS]
+    : '';
+  const { dataUrl: logoPng, ratio: logoRatio } = logoPath
+    ? await fetchSvgAsPngDataUrl(logoPath)
+    : { dataUrl: '', ratio: 4 };
+
+  const uniDomain =
+    (user.university && UNIVERSITY_DETAILS[user.university]?.domain) || 'aluno.edu.br';
 
   // 1. TOP INSTITUTIONAL BANNER
   if (isUniasselvi) {
@@ -151,8 +298,9 @@ export async function buildDocumentPdf(
     pdf.rect(0, 0, pageWidth, 32, 'F');
 
     if (logoPng) {
-      // Draw logo on the left (symbol + UNIASSELVI)
-      pdf.addImage(logoPng, 'PNG', 12, 9, 52, 6.7);
+      const h = 7.5;
+      const w = Math.min(55, h * logoRatio);
+      pdf.addImage(logoPng, 'PNG', 12, 9, w, h);
     } else {
       pdf.setTextColor(17, 17, 17);
       pdf.setFont('helvetica', 'bold');
@@ -160,7 +308,6 @@ export async function buildDocumentPdf(
       pdf.text('UNIASSELVI', 14, 18);
     }
 
-    // Right-aligned institutional header
     pdf.setTextColor(17, 17, 17);
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(10.5);
@@ -177,16 +324,28 @@ export async function buildDocumentPdf(
     pdf.text('Rua Doutor Pedrinho, Nº 79 - Bairro Rio Morto - CEP 89082-262 - Indaial/SC', pageWidth - 12, 25.5, { align: 'right' });
     pdf.text('Fone: (47) 3281-9000', pageWidth - 12, 29, { align: 'right' });
   } else {
-    pdf.setFillColor(15, 23, 42);
+    pdf.setFillColor(241, 245, 249);
     pdf.rect(0, 0, pageWidth, 32, 'F');
-    pdf.setTextColor(255, 255, 255);
+    pdf.setDrawColor(203, 213, 225);
+    pdf.line(0, 32, pageWidth, 32);
+
+    if (logoPng) {
+      const h = 13;
+      const w = Math.min(48, h * logoRatio);
+      pdf.addImage(logoPng, 'PNG', 12, (32 - h) / 2, w, h);
+    }
+
+    pdf.setTextColor(15, 23, 42);
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(15);
-    pdf.text((user.university || 'INSTITUIÇÃO DE ENSINO').toUpperCase(), pageWidth / 2, 14, { align: 'center' });
+    pdf.setFontSize(12);
+    pdf.text((user.university || 'INSTITUIÇÃO DE ENSINO').toUpperCase(), pageWidth - 12, 11, { align: 'right' });
+
     pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(8.5);
-    pdf.text('SECRETARIA DE REGISTROS ACADÊMICOS E DEPARTAMENTO DE ENSINO', pageWidth / 2, 21, { align: 'center' });
-    pdf.text(`Campus: ${user.campus || 'Principal'} | Matrícula: ${docData.matricula}`, pageWidth / 2, 26, { align: 'center' });
+    pdf.setFontSize(8);
+    pdf.setTextColor(71, 85, 105);
+    pdf.text('SECRETARIA DE REGISTROS ACADÊMICOS E DEPARTAMENTO DE ENSINO', pageWidth - 12, 16.5, { align: 'right' });
+    pdf.text(`Campus: ${user.campus || 'Principal'} | Polo: ${docData.poloCidade}`, pageWidth - 12, 21.5, { align: 'right' });
+    pdf.text(`Portal Institucional: https://${uniDomain}`, pageWidth - 12, 26.5, { align: 'right' });
   }
 
   // 2. AUTHENTICATION BOX (LEFT) + EMISSION DATE (RIGHT)
@@ -211,14 +370,12 @@ export async function buildDocumentPdf(
   pdf.text(
     isUniasselvi
       ? 'Para verificação de autenticidade acesse o site validador.vitru.com.br na'
-      : 'Para verificação de autenticidade consulte o código na Central de Documentos',
+      : `Para verificação de autenticidade acesse ${uniDomain} na`,
     authBoxX + authBoxW / 2,
     authBoxY + 14.2,
     { align: 'center' }
   );
-  if (isUniasselvi) {
-    pdf.text('opção verificar autenticidade de documentos.', authBoxX + authBoxW / 2, authBoxY + 17.5, { align: 'center' });
-  }
+  pdf.text('opção verificar autenticidade de documentos.', authBoxX + authBoxW / 2, authBoxY + 17.5, { align: 'center' });
 
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(7.5);
@@ -243,12 +400,12 @@ export async function buildDocumentPdf(
   pdf.setTextColor(24, 24, 27);
 
   if (docType === 'Declaração de Vínculo') {
-    const p1 = `Declaramos para os devidos fins, que ${user.fullName}, RG nº ${docData.rg}, CPF nº ${docData.cpf} e matrícula nº ${docData.matricula}, possui vínculo acadêmico ativo no ${docData.semestreModulo} do Curso Superior de Tecnologia em ${user.course} no ano/semestre letivo ${docData.anoSemestreLetivo}, compreendido entre ${docData.periodoInicio} e ${docData.periodoFim}, em regime ${docData.regime}, na modalidade ${docData.modalidade}. Polo de Apoio Presencial com sede na cidade de ${docData.poloCidade}.`;
+    const p1 = `Declaramos para os devidos fins, que ${user.fullName}, RG nº ${docData.rg}, CPF nº ${docData.cpf} e matrícula nº ${docData.matricula}, possui vínculo acadêmico ativo no ${docData.semestreModulo} do ${courseMeta.degreePrefix} ${user.course} no ano/semestre letivo ${docData.anoSemestreLetivo}, compreendido entre ${docData.periodoInicio} e ${docData.periodoFim}, com ingresso em ${docData.cursoEntrada} e previsão de conclusão em ${docData.cursoConclusao}, em regime ${docData.regime}, na modalidade ${docData.modalidade}. Polo de Apoio Presencial com sede na cidade de ${docData.poloCidade}.`;
     const p1Lines = pdf.splitTextToSize(p1, maxTextW);
     pdf.text(p1Lines, marginX, cursorY, { align: 'justify', maxWidth: maxTextW });
     cursorY += p1Lines.length * 4.5 + 4;
   } else {
-    const p1 = `Declaramos para os devidos fins, que ${user.fullName}, RG nº ${docData.rg}, CPF nº ${docData.cpf} e matrícula nº ${docData.matricula}, está regularmente matriculado(a) no ${docData.semestreModulo} do Curso Superior de Tecnologia em ${user.course} no ano/semestre letivo ${docData.anoSemestreLetivo}, compreendido entre ${docData.periodoInicio} e ${docData.periodoFim}, em regime ${docData.regime}, na modalidade ${docData.modalidade}. Polo de Apoio Presencial com sede na cidade de ${docData.poloCidade}.`;
+    const p1 = `Declaramos para os devidos fins, que ${user.fullName}, RG nº ${docData.rg}, CPF nº ${docData.cpf} e matrícula nº ${docData.matricula}, está regularmente matriculado(a) no ${docData.semestreModulo} do ${courseMeta.degreePrefix} ${user.course} no ano/semestre letivo ${docData.anoSemestreLetivo}, compreendido entre ${docData.periodoInicio} e ${docData.periodoFim} (ingresso em ${docData.cursoEntrada} e previsão de conclusão em ${docData.cursoConclusao}), em regime ${docData.regime}, na modalidade ${docData.modalidade}. Polo de Apoio Presencial com sede na cidade de ${docData.poloCidade}.`;
     const p1Lines = pdf.splitTextToSize(p1, maxTextW);
     pdf.text(p1Lines, marginX, cursorY, { align: 'justify', maxWidth: maxTextW });
     cursorY += p1Lines.length * 4.5 + 3.5;
@@ -273,7 +430,6 @@ export async function buildDocumentPdf(
   const col2X = marginX + col1W;
   const col3X = col2X + col2W;
 
-  // Table header
   pdf.setDrawColor(100, 100, 100);
   pdf.setLineWidth(0.25);
   pdf.rect(col1X, cursorY, col1W, 7);
@@ -291,7 +447,7 @@ export async function buildDocumentPdf(
   docData.disciplinas.forEach((disc) => {
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(8);
-    const wrapped = pdf.splitTextToSize(disc.nome, col1W - 4);
+    const wrapped = pdf.splitTextToSize(disc.nome || 'Disciplina', col1W - 4);
     const rowH = Math.max(8, wrapped.length * 3.8 + 3);
 
     if (cursorY + rowH > pageHeight - 72) {
@@ -328,7 +484,7 @@ export async function buildDocumentPdf(
   cursorY += 9;
 
   // 7. ICP-BRASIL SIGNATURE BOX
-  const sigBoxW = 104;
+  const sigBoxW = 108;
   const sigBoxH = 22;
   const sigBoxX = (pageWidth - sigBoxW) / 2;
   const sigBoxY = Math.min(cursorY, pageHeight - 48);
@@ -348,12 +504,16 @@ export async function buildDocumentPdf(
   pdf.text('Consulta de veracidade https://validar.iti.gov.br/', sigBoxX + 3, sigBoxY + 18);
 
   if (logoPng) {
-    pdf.addImage(logoPng, 'PNG', sigBoxX + sigBoxW - 23, sigBoxY + 8, 20, 2.6);
+    const h = 6;
+    const w = Math.min(22, h * logoRatio);
+    pdf.addImage(logoPng, 'PNG', sigBoxX + sigBoxW - w - 3, sigBoxY + (sigBoxH - h) / 2, w, h);
   }
 
   // 8. FOOTER LOGO
   if (logoPng) {
-    pdf.addImage(logoPng, 'PNG', (pageWidth - 34) / 2, pageHeight - 13, 34, 4.4);
+    const h = 5;
+    const w = Math.min(36, h * logoRatio);
+    pdf.addImage(logoPng, 'PNG', (pageWidth - w) / 2, pageHeight - 13, w, h);
   } else {
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(8);

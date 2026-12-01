@@ -8,9 +8,9 @@ import { useTheme } from '../context/ThemeContext';
 import { User, UniversityName, UserDocumentData, DocumentSubjectItem } from '../types';
 import { universityNames } from '../types';
 import { COURSE_LIST, UNIVERSITY_DETAILS } from '../constants';
-import { getDefaultDocumentData } from '../utils/documentPdf';
+import { getDefaultDocumentData, generateFakeDocumentData } from '../utils/documentPdf';
 import { ArrowLeftIcon, CameraIcon } from '@heroicons/react/24/solid';
-import { ArrowPathIcon, CheckCircleIcon, ExclamationCircleIcon, XMarkIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { ArrowPathIcon, CheckCircleIcon, ExclamationCircleIcon, XMarkIcon, PlusIcon, TrashIcon, SparklesIcon } from '@heroicons/react/24/outline';
 
 
 // --- Toast Component ---
@@ -294,12 +294,19 @@ const EditProfile: React.FC = () => {
         setToast({ show: true, message: 'Dados padrão do curso restaurados.', type: 'success' });
     };
 
+    const handleAutoFillFakeDocs = () => {
+        const fakeData = generateFakeDocumentData(formData);
+        setDocForm(fakeData);
+        setToast({ show: true, message: 'Campos preenchidos automaticamente com dados fictícios!', type: 'success' });
+    };
+
     const handleSaveDocuments = async (e: React.FormEvent) => {
         e.preventDefault();
         setDocLoading(true);
         try {
             await updateUser(formData.uid, { documentData: docForm });
-            setToast({ show: true, message: 'Dados dos documentos salvos com sucesso!', type: 'success' });
+            setToast({ show: true, message: 'Dados salvos! Abrindo Meus Documentos...', type: 'success' });
+            setTimeout(() => navigate('/documents'), 1000);
         } catch (err) {
             console.error(err);
             setToast({ show: true, message: 'Falha ao salvar os dados dos documentos.', type: 'error' });
@@ -513,12 +520,12 @@ const EditProfile: React.FC = () => {
                 ) : activeSubTab === 'documents' ? (
                     /* Document Data Edit Form */
                     <form onSubmit={handleSaveDocuments} className="p-6 space-y-4 bg-white rounded-2xl shadow-md">
-                        <div className="flex items-center justify-between border-b pb-2">
+                        <div className="flex items-center justify-between border-b pb-2 gap-2">
                             <h2 className="text-lg font-bold text-gray-800">Dados dos Documentos (PDF)</h2>
                             <button
                                 type="button"
                                 onClick={handleResetDocDefaults}
-                                className="text-xs font-semibold text-blue-600 hover:underline"
+                                className="text-xs font-semibold text-blue-600 hover:underline shrink-0"
                             >
                                 Restaurar Padrão
                             </button>
@@ -526,6 +533,15 @@ const EditProfile: React.FC = () => {
                         <p className="text-xs text-gray-500">
                             Essas informações aparecem automaticamente na sua Declaração de Matrícula e demais documentos em PDF em <strong>Meus Documentos</strong>.
                         </p>
+
+                        <button
+                            type="button"
+                            onClick={handleAutoFillFakeDocs}
+                            className="w-full py-2.5 px-4 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2"
+                        >
+                            <SparklesIcon className="w-4 h-4 text-amber-600" />
+                            Preencher Automático (Dados Fakes)
+                        </button>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
@@ -583,6 +599,14 @@ const EditProfile: React.FC = () => {
                             <div>
                                 <label className={labelClasses}>Duração do Curso</label>
                                 <input name="duracao" value={docForm.duracao} onChange={handleDocFieldChange} className={inputClasses} placeholder="5 semestres" />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Entrada no Curso</label>
+                                <input name="cursoEntrada" value={docForm.cursoEntrada} onChange={handleDocFieldChange} className={inputClasses} placeholder="02/2026" />
+                            </div>
+                            <div>
+                                <label className={labelClasses}>Finalização (Ano/Data)</label>
+                                <input name="cursoConclusao" value={docForm.cursoConclusao} onChange={handleDocFieldChange} className={inputClasses} placeholder="12/2028" />
                             </div>
                         </div>
 
