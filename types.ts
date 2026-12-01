@@ -5,7 +5,7 @@ import type firebase from 'firebase/compat/app';
 
 export const universityNames = [
   "Anhanguera", "Anhembi Morumbi", "Estacio", "Fiesp", "FMU", "São Judas", 
-  "Unicid", "Unicsul", "Unifesp", "USP"
+  "Uniasselvi", "Unicid", "Unicsul", "Unifesp", "USP"
 ] as const;
 
 export type UniversityName = typeof universityNames[number];

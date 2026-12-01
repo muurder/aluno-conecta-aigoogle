@@ -43,6 +43,7 @@ const predefinedThemes: Omit<ThemeTemplate, 'source' | 'createdAt'>[] = [
     { id: 'fiesp', name: "Fiesp", logo: "fiesp.svg", tokens: { primary: "#ED1C24", onPrimary: "#FFFFFF", secondary: "#B91C1C", onSecondary: "#FFFFFF", background: "#FEF2F2", surface: "#FFFFFF", text: "#111827", muted: "#6B7280", accent: "#FFFFFF" }},
     { id: 'fmu', name: "FMU", logo: "fmu.svg", tokens: { primary: "#FF3B3B", onPrimary: "#FFFFFF", secondary: "#DC2626", onSecondary: "#FFFFFF", background: "#FEF2F2", surface: "#FFFFFF", text: "#111827", muted: "#6B7280", accent: "#FDA4AF" }},
     { id: 'saojudas', name: "São Judas", logo: "saojudas.svg", tokens: { primary: "#23398E", onPrimary: "#FFFFFF", secondary: "#1E40AF", onSecondary: "#FFFFFF", background: "#EEF2FF", surface: "#FFFFFF", text: "#0F172A", muted: "#64748B", accent: "#C6CF31" }},
+    { id: 'uniasselvi', name: "Uniasselvi", logo: "uniasselvi.svg", tokens: { primary: "#111827", onPrimary: "#FFDD00", secondary: "#EAB308", onSecondary: "#111827", background: "#FEFCE8", surface: "#FFFFFF", text: "#111827", muted: "#52525B", accent: "#FFDD00" }},
     { id: 'unicid', name: "Unicid", logo: "unicid.svg", tokens: { primary: "#0C3C60", onPrimary: "#FFFFFF", secondary: "#14B8A6", onSecondary: "#053B37", background: "#F0FDFA", surface: "#FFFFFF", text: "#0F172A", muted: "#64748B", accent: "#10B981" }},
 ];
 

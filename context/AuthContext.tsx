@@ -100,8 +100,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
         await Promise.all(seedPromises);
       } else {
-        const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setUniversities(list);
+        const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
+        const existingNames = new Set(list.map(u => u.name));
+        const missingStatic = Object.entries(UNIVERSITY_DETAILS)
+          .filter(([name]) => !existingNames.has(name))
+          .map(([name, details]) => ({
+            id: name,
+            name,
+            domain: details.domain,
+            campuses: details.campuses,
+            logo: UNIVERSITY_LOGOS[name as any] || '/logos/default.svg',
+            city: 'São Paulo',
+            state: 'SP',
+          }));
+
+        if (missingStatic.length > 0 && auth.currentUser) {
+          missingStatic.forEach(item => {
+            db.collection('universities').doc(item.name).set({
+              name: item.name,
+              domain: item.domain,
+              campuses: item.campuses,
+              logo: item.logo,
+              city: item.city,
+              state: item.state,
+            }).catch(() => {});
+          });
+        }
+
+        const merged = [...list, ...missingStatic].sort((a, b) =>
+          String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR')
+        );
+        setUniversities(merged);
       }
     });
     return () => unsub();

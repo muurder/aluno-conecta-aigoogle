@@ -6,7 +6,7 @@ import { getStorage, ref as storageRef, getBlob } from 'firebase/storage';
 import StudentIdCard from '../components/StudentIdCard';
 import { ArrowLeftIcon, ArrowPathIcon } from '@heroicons/react/24/solid';
 import { jsPDF } from 'jspdf';
-import { COURSE_SUBJECTS } from '../constants';
+import { COURSE_SUBJECTS, UNIVERSITY_LOGOS } from '../constants';
 
 const VirtualIdCard: React.FC = () => {
   const { user } = useAuth();
@@ -103,19 +103,65 @@ const VirtualIdCard: React.FC = () => {
       
       const pageWidth = pdf.internal.pageSize.getWidth(); // 210mm
       const isNewStyle = user.cardStyle === 'new';
+      const isUniasselvi =
+        user.university?.trim().toLowerCase() === 'uniasselvi' ||
+        user.theme?.trim().toLowerCase() === 'uniasselvi';
+
+      // Helper to render SVG logo into PNG data URL for jsPDF
+      let logoPngBase64 = '';
+      if (isUniasselvi) {
+        try {
+          const logoRes = await fetch(UNIVERSITY_LOGOS['Uniasselvi']);
+          if (logoRes.ok) {
+            const svgText = await logoRes.text();
+            const svgBlob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+            const svgUrl = URL.createObjectURL(svgBlob);
+            logoPngBase64 = await new Promise<string>((resolve, reject) => {
+              const img = new Image();
+              img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 924;
+                canvas.height = 119;
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                  resolve(canvas.toDataURL('image/png'));
+                } else {
+                  reject(new Error('No canvas context'));
+                }
+                URL.revokeObjectURL(svgUrl);
+              };
+              img.onerror = (err) => {
+                URL.revokeObjectURL(svgUrl);
+                reject(err);
+              };
+              img.src = svgUrl;
+            });
+          }
+        } catch (err) {
+          console.warn('Could not rasterize Uniasselvi SVG for PDF:', err);
+        }
+      }
       
       // 3. Draw Document Header Banner
-      pdf.setFillColor(12, 45, 91); // Primary deep navy blue
-      pdf.rect(0, 0, pageWidth, 40, 'F');
+      if (isUniasselvi) {
+        pdf.setFillColor(17, 17, 17); // Matte Black
+        pdf.rect(0, 0, pageWidth, 40, 'F');
+        pdf.setFillColor(255, 221, 0); // Uniasselvi Yellow bar
+        pdf.rect(0, 38, pageWidth, 2, 'F');
+      } else {
+        pdf.setFillColor(12, 45, 91); // Primary deep navy blue
+        pdf.rect(0, 0, pageWidth, 40, 'F');
+      }
       
-      pdf.setTextColor(255, 255, 255);
+      pdf.setTextColor(isUniasselvi ? 255 : 255, isUniasselvi ? 221 : 255, isUniasselvi ? 0 : 255);
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(16);
       pdf.text("PORTAL DO ESTUDANTE", 15, 18);
       
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(10);
-      pdf.setTextColor(180, 200, 230);
+      pdf.setTextColor(isUniasselvi ? 228 : 180, isUniasselvi ? 228 : 200, isUniasselvi ? 231 : 230);
       pdf.text("Carteirinha de Estudante Digital Oficial", 15, 25);
       
       const todayStr = new Date().toLocaleDateString('pt-BR', { 
@@ -154,7 +200,35 @@ const VirtualIdCard: React.FC = () => {
       pdf.rect(x - 0.5, yFront - 0.5, cardWidth + 1, cardHeight + 1, 'S');
       pdf.setLineDashPattern([], 0); // Reset dash
 
-      if (isNewStyle) {
+      if (isUniasselvi) {
+        // --- UNIASSELVI FRONT (BLACK & YELLOW #FFDD00) ---
+        pdf.setFillColor(17, 19, 24);
+        pdf.roundedRect(x, yFront, cardWidth, cardHeight, 3, 3, 'F');
+        pdf.setDrawColor(255, 221, 0);
+        pdf.roundedRect(x, yFront, cardWidth, cardHeight, 3, 3, 'S');
+
+        // Yellow header pill/band
+        pdf.setFillColor(255, 221, 0);
+        pdf.roundedRect(x, yFront, cardWidth, 11, 3, 3, 'F');
+        pdf.rect(x, yFront + 5, cardWidth, 6, 'F');
+
+        if (logoPngBase64) {
+          pdf.addImage(logoPngBase64, 'PNG', x + 5, yFront + 2.5, 34, 4.4);
+        } else {
+          pdf.setTextColor(17, 17, 17);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(8.5);
+          pdf.text("UNIASSELVI", x + 6, yFront + 7.2);
+        }
+
+        // Active badge
+        pdf.setFillColor(17, 17, 17);
+        pdf.roundedRect(x + cardWidth - 17, yFront + 3.2, 12, 4.2, 1.5, 1.5, 'F');
+        pdf.setTextColor(255, 221, 0);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(5);
+        pdf.text("ATIVO", x + cardWidth - 11, yFront + 6, { align: 'center' });
+      } else if (isNewStyle) {
         // --- NEW STYLE FRONT (LIGHT METALLIC) ---
         // Background rounded rectangle
         pdf.setFillColor(248, 250, 252);
@@ -246,22 +320,35 @@ const VirtualIdCard: React.FC = () => {
       }
 
       // --- Student Name and Course (Both styles) ---
-      pdf.setTextColor(15, 23, 42); // slate-900
+      if (isUniasselvi) {
+        pdf.setTextColor(255, 255, 255);
+      } else {
+        pdf.setTextColor(15, 23, 42); // slate-900
+      }
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(8.5);
       pdf.text(user.fullName || "NOME COMPLETO", x + 23, photoY + 6);
       
-      pdf.setTextColor(13, 148, 136); // teal-600
+      if (isUniasselvi) {
+        pdf.setTextColor(255, 221, 0); // Uniasselvi yellow
+      } else {
+        pdf.setTextColor(13, 148, 136); // teal-600
+      }
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(7);
-      pdf.text(user.course || "Curso", x + 23, photoY + 11);
+      pdf.setFontSize(6.5);
+      const courseLines = pdf.splitTextToSize(user.course || "Curso", cardWidth - 28);
+      pdf.text(courseLines.slice(0, 2), x + 23, photoY + 10.5);
 
       // Dividing line
-      pdf.setDrawColor(226, 232, 240);
+      pdf.setDrawColor(isUniasselvi ? 63 : 226, isUniasselvi ? 63 : 232, isUniasselvi ? 70 : 240);
       pdf.line(x + 6, yFront + 42, x + cardWidth - 6, yFront + 42);
 
       // Bottom Row Credentials
-      pdf.setTextColor(100, 116, 139); // slate-500
+      if (isUniasselvi) {
+        pdf.setTextColor(255, 221, 0);
+      } else {
+        pdf.setTextColor(100, 116, 139); // slate-500
+      }
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(5);
       pdf.text("RGM", x + 6, yFront + 46);
@@ -269,7 +356,11 @@ const VirtualIdCard: React.FC = () => {
       pdf.text("CAMPUS", x + 49, yFront + 46);
       pdf.text("VALIDADE", x + 72, yFront + 46);
 
-      pdf.setTextColor(15, 23, 42); // slate-900
+      if (isUniasselvi) {
+        pdf.setTextColor(244, 244, 245);
+      } else {
+        pdf.setTextColor(15, 23, 42); // slate-900
+      }
       pdf.setFontSize(6);
       pdf.text(user.rgm || "#####", x + 6, yFront + 50);
       pdf.text(formatBirthDate(user.birthDate), x + 28, yFront + 50);
@@ -299,7 +390,21 @@ const VirtualIdCard: React.FC = () => {
       pdf.rect(x - 0.5, yBack - 0.5, cardWidth + 1, cardHeight + 1, 'S');
       pdf.setLineDashPattern([], 0); // Reset dash
 
-      if (isNewStyle) {
+      if (isUniasselvi) {
+        // --- UNIASSELVI BACK (BLACK & YELLOW #FFDD00) ---
+        pdf.setFillColor(17, 19, 24);
+        pdf.roundedRect(x, yBack, cardWidth, cardHeight, 3, 3, 'F');
+        pdf.setDrawColor(255, 221, 0);
+        pdf.roundedRect(x, yBack, cardWidth, cardHeight, 3, 3, 'S');
+
+        // Yellow magnetic stripe
+        pdf.setFillColor(255, 221, 0);
+        pdf.rect(x, yBack + 3, cardWidth, 6, 'F');
+
+        // Disciplinas box
+        pdf.setFillColor(24, 24, 27);
+        pdf.roundedRect(x + 6, yBack + 15, cardWidth - 12, 17, 2, 2, 'F');
+      } else if (isNewStyle) {
         // --- NEW STYLE BACK (LIGHT METALLIC) ---
         pdf.setFillColor(248, 250, 252);
         pdf.roundedRect(x, yBack, cardWidth, cardHeight, 3, 3, 'F');
@@ -326,7 +431,11 @@ const VirtualIdCard: React.FC = () => {
       }
 
       // Title header
-      pdf.setTextColor(20, 184, 166); // teal-500
+      if (isUniasselvi) {
+        pdf.setTextColor(255, 221, 0);
+      } else {
+        pdf.setTextColor(20, 184, 166); // teal-500
+      }
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(7);
       pdf.text("DISCIPLINAS RECOMENDADAS", x + 6, yBack + 13);
@@ -335,7 +444,7 @@ const VirtualIdCard: React.FC = () => {
       const subjects = getSubjects();
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(5);
-      pdf.setTextColor(isNewStyle ? 50 : 220, isNewStyle ? 60 : 230, isNewStyle ? 70 : 240);
+      pdf.setTextColor(isUniasselvi ? 228 : (isNewStyle ? 50 : 220), isUniasselvi ? 228 : (isNewStyle ? 60 : 230), isUniasselvi ? 231 : (isNewStyle ? 70 : 240));
       
       const col1X = x + 9;
       const col2X = x + 44;
@@ -347,7 +456,11 @@ const VirtualIdCard: React.FC = () => {
         const rowY = rowYBase + rowMultiplier * 4.2;
         
         // Bullet
-        pdf.setFillColor(20, 184, 166);
+        if (isUniasselvi) {
+          pdf.setFillColor(255, 221, 0);
+        } else {
+          pdf.setFillColor(20, 184, 166);
+        }
         pdf.circle(colX - 2, rowY - 1.2, 0.5, 'F');
         // Text
         const textLimit = pdf.splitTextToSize(sub, 30);

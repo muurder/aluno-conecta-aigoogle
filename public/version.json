@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "url": "https://github.com/muurder/aluno-conecta-aigoogle/releases/download/latest/portal-do-estudante.apk",
-  "releaseNotes": "Implementação da nova Central de Emissão de Documentos Acadêmicos Premium com assinatura digital, QR Code de validação e exportação para PDF oficial."
+  "releaseNotes": "Adição da faculdade UNIASSELVI com logotipo oficial, identidade visual amarelo e preto na carteirinha digital e PDF, além do novo curso de Inteligência Artificial e Machine Learning."
 }
