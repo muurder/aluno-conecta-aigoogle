@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "url": "https://github.com/muurder/aluno-conecta-aigoogle/releases/download/latest/portal-do-estudante.apk",
-  "releaseNotes": "Adição da faculdade UNIASSELVI com logotipo oficial, identidade visual amarelo e preto na carteirinha digital e PDF, além do novo curso de Inteligência Artificial e Machine Learning."
+  "releaseNotes": "Inclusão do Polo Pimentas na lista de polos da UNIASSELVI e sincronização automática com o Firestore."
 }

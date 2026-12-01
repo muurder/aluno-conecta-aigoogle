@@ -100,7 +100,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
         await Promise.all(seedPromises);
       } else {
-        const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
+        const list = snapshot.docs.map(doc => {
+          const data = { id: doc.id, ...doc.data() } as any;
+          if (data.name === 'Uniasselvi') {
+            const staticCampuses = UNIVERSITY_DETAILS['Uniasselvi'].campuses;
+            const currentCampuses: string[] = Array.isArray(data.campuses) ? data.campuses : [];
+            const missingCampuses = staticCampuses.filter(c => !currentCampuses.includes(c));
+            if (missingCampuses.length > 0) {
+              const updatedCampuses = [...missingCampuses, ...currentCampuses];
+              data.campuses = updatedCampuses;
+              if (auth.currentUser) {
+                db.collection('universities').doc(doc.id).update({ campuses: updatedCampuses }).catch(() => {});
+              }
+            }
+          }
+          return data;
+        });
         const existingNames = new Set(list.map(u => u.name));
         const missingStatic = Object.entries(UNIVERSITY_DETAILS)
           .filter(([name]) => !existingNames.has(name))

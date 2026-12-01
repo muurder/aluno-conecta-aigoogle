@@ -50,7 +50,7 @@ export const UNIVERSITY_DETAILS: Record<UniversityName, { domain: string; campus
     "Fiesp": { domain: "fiesp.com.br", campuses: ["Paulista"] },
     "FMU": { domain: "fmu.br", campuses: ["Santo Amaro", "Liberdade", "Vila Mariana"] },
     "São Judas": { domain: "saojudas.br", campuses: ["Mooca", "Paulista", "Butantã"] },
-    "Uniasselvi": { domain: "aluno.uniasselvi.com.br", campuses: ["Polo Paulista", "Polo Santo Amaro", "Polo Tatuapé", "Polo Santana", "EAD Digital"] },
+    "Uniasselvi": { domain: "aluno.uniasselvi.com.br", campuses: ["Polo Pimentas", "Polo Paulista", "Polo Santo Amaro", "Polo Tatuapé", "Polo Santana", "EAD Digital"] },
     "Unicid": { domain: "cs.unicid.edu.br", campuses: ["Tatuapé", "Pinheiros", "Vila Maria", "Santo Amaro"] },
     "Unicsul": { domain: "unicsul.br", campuses: ["Liberdade", "Santo Amaro", "São Miguel Paulista", "Paulista"] },
     "Unifesp": { domain: "unifesp.br", campuses: ["Diadema", "Guarulhos", "São José dos Campos"] },
